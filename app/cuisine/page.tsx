@@ -1,320 +1,242 @@
 'use client'
-import { useState, useEffect, useCallback, useRef } from 'react'
-import { useRouter } from 'next/navigation'
-import { supabase } from '@/lib/supabase'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { BellOff, Check, Flame, PackageX, Undo2 } from 'lucide-react'
+import { BoutonPleinEcran, GateService, TopBar, Vide } from '@/components/ui'
+import { Ruptures } from '@/components/Ruptures'
+import { useAntiVeille, useCommandes, useMaintenant } from '@/lib/hooks'
+import { changerStatut } from '@/lib/actions'
+import { ALARME, SEUILS_ATTENTE, sourceClass, sourceLabel } from '@/lib/config'
+import { duree, heureCourte, infosEnLigne, libelleTable, minutesDepuis, numero } from '@/lib/commandes'
+import { arreterVibration, sonAlarme, sonBips, sonPret } from '@/lib/sons'
+import type { Commande, Statut } from '@/lib/types'
 
-type Statut = 'nouvelle' | 'en_preparation' | 'prete' | 'servie'
-interface Ligne { id: number; nom_plat: string; quantite: number; complement_nom: string | null; remarque: string; sous_total: number; destination: string }
-interface Commande { id: number; source: string; table_ref: string; statut: Statut; montant_total: number; heure_creation: string; notes: string; lignes: Ligne[] }
-
-function getFontSizes(nb: number) {
-  if (nb <= 2) return { num: '2.5rem', plat: '1.5rem', comp: '1rem', btn: '1.1rem', pad: '14px' }
-  if (nb <= 5) return { num: '2rem', plat: '1.2rem', comp: '0.9rem', btn: '1rem', pad: '10px' }
-  return { num: '1.6rem', plat: '1rem', comp: '0.8rem', btn: '0.9rem', pad: '8px' }
-}
+const CLE_CONNUES = 'cuisine-connues'
+const PLUS_TARD_MIN = 15 // une commande en ligne à lancer dans plus de 15 min va dans « À venir »
 
 export default function CuisinePage() {
-  const router = useRouter()
-  const [commandes, setCommandes] = useState<Commande[]>([])
-  const [alarm, setAlarm] = useState(false)
-  const [alarmCmds, setAlarmCmds] = useState<number[]>([])
-  const [now, setNow] = useState(Date.now())
-  const knownIds = useRef<Set<number>>(new Set())
-  const alarmRef = useRef<any>(null)
-  const commandesRef = useRef<Commande[]>([])
+  const [demarre, setDemarre] = useState(false)
+  const [alarme, setAlarme] = useState(false)
+  const [flash, setFlash] = useState<number[]>([])
+  const [ruptures, setRuptures] = useState(false)
+  const [annuler, setAnnuler] = useState<{ id: number; num: string } | null>(null)
+  const now = useMaintenant(20_000)
+  const connues = useRef<Set<number>>(new Set())
+  const alarmeTimers = useRef<{ rep?: ReturnType<typeof setInterval>; fin?: ReturnType<typeof setTimeout> }>({})
+  const annulerTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  useAntiVeille(demarre)
+
+  // Mémoire des commandes déjà signalées (survit à un rechargement de page)
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30000)
-    return () => clearInterval(t)
+    try { connues.current = new Set(JSON.parse(localStorage.getItem(CLE_CONNUES) || '[]')) } catch { /* ignoré */ }
+  }, [])
+  const memoriser = (ids: number[]) => {
+    ids.forEach(i => connues.current.add(i))
+    try { localStorage.setItem(CLE_CONNUES, JSON.stringify([...connues.current].slice(-400))) } catch { /* ignoré */ }
+  }
+
+  const stopAlarme = useCallback(() => {
+    setAlarme(false)
+    clearInterval(alarmeTimers.current.rep); clearTimeout(alarmeTimers.current.fin)
+    arreterVibration()
   }, [])
 
-  const playBeeps = useCallback((many: boolean) => {
-    try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)()
-      const notes = many ? [880,1100,880,1320,880,1100,1320,1760] : [880,1100,1320]
-      let t = ctx.currentTime
-      notes.forEach((freq, i) => {
-        const osc = ctx.createOscillator(); const gain = ctx.createGain()
-        osc.connect(gain); gain.connect(ctx.destination)
-        osc.type = many ? 'square' : 'sine'; osc.frequency.value = freq
-        gain.gain.setValueAtTime(0, t+i*0.12)
-        gain.gain.linearRampToValueAtTime(0.9, t+i*0.12+0.02)
-        gain.gain.linearRampToValueAtTime(0, t+i*0.12+0.10)
-        osc.start(t+i*0.12); osc.stop(t+i*0.12+0.12)
-      })
-    } catch(e) {}
-    if (navigator.vibrate) navigator.vibrate(many ? [400,100,400,100,800] : [200,100,200])
-  }, [])
+  const lancerAlarme = useCallback(() => {
+    setAlarme(true)
+    sonAlarme()
+    clearInterval(alarmeTimers.current.rep); clearTimeout(alarmeTimers.current.fin)
+    alarmeTimers.current.rep = setInterval(sonAlarme, ALARME.repetitionMs)
+    alarmeTimers.current.fin = setTimeout(stopAlarme, ALARME.dureeMaxMs) // jamais éternelle
+  }, [stopAlarme])
 
-  const stopAlarm = useCallback(() => {
-    setAlarm(false); setAlarmCmds([])
-    if (alarmRef.current) { clearInterval(alarmRef.current); alarmRef.current = null }
-    if (navigator.vibrate) navigator.vibrate(0)
-  }, [])
+  useEffect(() => () => { clearInterval(alarmeTimers.current.rep); clearTimeout(alarmeTimers.current.fin) }, [])
 
-  const dingPret = useCallback(() => {
-    try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)()
-      ;[1047, 1319, 1568].forEach((freq, i) => {
-        const osc = ctx.createOscillator(); const gain = ctx.createGain()
-        osc.connect(gain); gain.connect(ctx.destination)
-        osc.frequency.value = freq; osc.type = 'sine'
-        gain.gain.setValueAtTime(0.6, ctx.currentTime+i*0.15)
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+i*0.15+0.5)
-        osc.start(ctx.currentTime+i*0.15); osc.stop(ctx.currentTime+i*0.15+0.5)
-      })
-    } catch(e) {}
-  }, [])
+  const filtre = useCallback(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (q: any) => q.in('statut', ['nouvelle', 'en_preparation']).order('heure_creation', { ascending: true }),
+    [],
+  )
+  const { commandes, setCommandes, etat, premierChargement } = useCommandes({ canal: 'cuisine', filtre, destination: 'cuisine' })
 
-  const loadCommandes = useCallback(async () => {
-    const { data } = await supabase
-      .from('commandes').select('id,source,table_ref,statut,montant_total,heure_creation,notes')
-      .in('statut', ['nouvelle', 'en_preparation'])
-      .order('heure_creation', { ascending: true })
-    if (!data) return
+  // La cuisine ne voit JAMAIS une commande sans plat (boissons seules, ou lignes pas encore arrivées)
+  const visibles = useMemo(() => commandes.filter(c => c.lignes.length > 0), [commandes])
 
-    const ids = data.map((c:any) => c.id)
-    let lignesMap: Record<number, Ligne[]> = {}
-    if (ids.length > 0) {
-      const { data: lignes } = await supabase.from('lignes_commande').select('*')
-        .in('commande_id', ids).eq('destination', 'cuisine')
-      if (lignes) lignes.forEach((l:any) => {
-        if (!lignesMap[l.commande_id]) lignesMap[l.commande_id] = []
-        lignesMap[l.commande_id].push(l)
-      })
+  const estPlusTard = useCallback((c: Commande) => {
+    const i = infosEnLigne(c)
+    return !!(i?.lancement && c.statut === 'nouvelle' && i.lancement.getTime() - now > PLUS_TARD_MIN * 60000)
+  }, [now])
+
+  const maintenant = useMemo(() => {
+    const arr = visibles.filter(c => !estPlusTard(c))
+    // Les commandes en ligne passent au rang de leur heure de lancement
+    const cle = (c: Commande) => infosEnLigne(c)?.lancement?.getTime() ?? new Date(c.heure_creation).getTime()
+    return arr.sort((a, b) => cle(a) - cle(b))
+  }, [visibles, estPlusTard])
+  const plusTard = useMemo(() => visibles.filter(estPlusTard), [visibles, estPlusTard])
+
+  // Détection des nouvelles commandes → alerte adaptée
+  const dejaAffichees = useRef(0)
+  useEffect(() => {
+    if (!demarre || premierChargement) return
+    const nouvelles = visibles.filter(c => !connues.current.has(c.id))
+    if (nouvelles.length) {
+      const urgentes = nouvelles.filter(c => !estPlusTard(c))
+      const occupee = dejaAffichees.current > 0
+      if (urgentes.length && !occupee) lancerAlarme()
+      else sonBips()
+      setFlash(nouvelles.map(c => c.id))
+      setTimeout(() => setFlash([]), 4000)
+      memoriser(nouvelles.map(c => c.id))
     }
+    dejaAffichees.current = maintenant.length
+  }, [visibles, maintenant.length, demarre, premierChargement, estPlusTard, lancerAlarme])
 
-    const cmdsCuisine = data.map((c:any) => ({ ...c, lignes: lignesMap[c.id] || [] }))
-
-    // Nouvelles commandes → alerte
-    const nouvelles = cmdsCuisine.filter((c:any) => !knownIds.current.has(c.id))
-    if (nouvelles.length > 0) {
-      const hasExisting = commandesRef.current.length > 0
-      setAlarmCmds(nouvelles.map((c:any) => c.id))
-      if (!hasExisting) {
-        // Pas de commandes → alarme forte qui dure
-        setAlarm(true)
-        playBeeps(true)
-        alarmRef.current = setInterval(() => playBeeps(true), 2500)
-      } else {
-        // Commandes déjà en cours → 3 bips courts seulement
-        playBeeps(false)
+  // Une commande « à venir » dont l'heure de lancement arrive → 3 bips
+  const lancees = useRef<Set<number>>(new Set())
+  useEffect(() => {
+    if (!demarre) return
+    visibles.forEach(c => {
+      const i = infosEnLigne(c)
+      if (i?.lancement && !estPlusTard(c) && i.lancement.getTime() <= now && !lancees.current.has(c.id) && c.statut === 'nouvelle') {
+        lancees.current.add(c.id)
+        if (now - i.lancement.getTime() < 120_000) sonBips()
       }
-      nouvelles.forEach((c:any) => knownIds.current.add(c.id))
-      setTimeout(() => setAlarmCmds([]), 3000)
-    }
-    cmdsCuisine.forEach((c:any) => knownIds.current.add(c.id))
-    commandesRef.current = cmdsCuisine
-    setCommandes(cmdsCuisine)
-  }, [playBeeps])
+    })
+  }, [now, visibles, demarre, estPlusTard])
 
-  useEffect(() => {
-    loadCommandes()
-    const ch = supabase.channel('cuisine-v4')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'commandes' }, loadCommandes)
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'commandes' }, loadCommandes)
-      .subscribe()
-    return () => { supabase.removeChannel(ch); if (alarmRef.current) clearInterval(alarmRef.current) }
-  }, [loadCommandes])
-
-  const changerStatut = async (id: number, statut: Statut) => {
-    await supabase.from('commandes').update({ statut, heure_modif: new Date().toISOString() }).eq('id', id)
+  const agir = async (c: Commande, statut: Statut) => {
     if (statut === 'prete') {
-      dingPret()
-      setCommandes(prev => prev.filter(c => c.id !== id))
-      commandesRef.current = commandesRef.current.filter(c => c.id !== id)
+      sonPret()
+      setCommandes(cs => cs.filter(x => x.id !== c.id))
+      setAnnuler({ id: c.id, num: numero(c.id) })
+      if (annulerTimer.current) clearTimeout(annulerTimer.current)
+      annulerTimer.current = setTimeout(() => setAnnuler(null), 8000)
     } else {
-      loadCommandes()
+      setCommandes(cs => cs.map(x => (x.id === c.id ? { ...x, statut } : x)))
     }
+    if (alarme) stopAlarme()
+    try { await changerStatut(c.id, statut) } catch { /* le rechargement automatique corrigera */ }
   }
 
-  const stats = {
-    nouvelles: commandes.filter(c => c.statut === 'nouvelle').length,
-    prep: commandes.filter(c => c.statut === 'en_preparation').length,
+  const annulerPret = async () => {
+    if (!annuler) return
+    const id = annuler.id
+    setAnnuler(null)
+    await changerStatut(id, 'en_preparation').catch(() => {})
   }
+
+  const nb = maintenant.length
+  const densite = nb <= 2 ? 1 : nb <= 4 ? 2 : 3
+  const nbNouvelles = maintenant.filter(c => c.statut === 'nouvelle').length
+  const nbPrep = maintenant.filter(c => c.statut === 'en_preparation').length
 
   return (
-    <div style={{ display:'flex', flexDirection:'column', height:'100vh', overflow:'hidden', background:'var(--bg)' }}>
+    <div className="app kitchen" data-densite={densite}>
+      {!demarre && (
+        <GateService
+          titre="CUISINE"
+          points={['Alarme forte si la cuisine est vide', '3 bips discrets si vous êtes déjà occupée', 'Les boissons n’apparaissent jamais ici']}
+          onStart={() => { setDemarre(true); memoriser(visibles.filter(c => c.statut !== 'nouvelle').map(c => c.id)) }}
+        />
+      )}
 
-      {/* ALARM OVERLAY */}
-      {alarm && (
-        <div className="alarm-overlay" onClick={stopAlarm}>
-          <div className="alarm-banner">
-            🔔 NOUVELLE COMMANDE !<br/>
-            <span style={{ fontSize:'0.3em', letterSpacing:'3px' }}>APPUYER POUR COUPER</span>
+      {alarme && (
+        <div className="alarm" onClick={stopAlarme} role="alertdialog" aria-label="Nouvelle commande">
+          <div className="alarm-box">
+            <div className="t">🔔 NOUVELLE COMMANDE</div>
+            <div className="s">TOUCHER POUR COUPER</div>
           </div>
         </div>
       )}
 
-      <header className="app-header">
-        <div style={{ display:'flex', alignItems:'center', gap:'10px' }}>
-          <span className="live-dot"/>
-          <span className="header-brand">LE BASSAMBA</span>
-          <span className="badge badge-green">CUISINE</span>
-        </div>
-        <div className="header-right">
-          {alarm && <button onClick={stopAlarm} style={{ background:'var(--red)', color:'white', border:'none', borderRadius:'20px', padding:'6px 14px', fontSize:'0.75rem', fontWeight:700 }}>🔕 Stop</button>}
-          <button className="btn-ghost" onClick={() => router.push('/')}>←</button>
-        </div>
-      </header>
+      <TopBar role="Cuisine" roleClass="role-cuisine" etat={etat}>
+        {alarme && <button className="btn btn-primary btn-sm" onClick={stopAlarme}><BellOff size={18} /> Couper</button>}
+        <button className="icon-btn" onClick={() => setRuptures(true)} aria-label="Ruptures de stock"><PackageX size={22} /><span className="hide-sm">Ruptures</span></button>
+        <BoutonPleinEcran />
+      </TopBar>
 
-      <div className="stat-bar">
-        <div className="stat-item"><div className="stat-num" style={{color:'var(--red)'}}>{stats.nouvelles}</div><div className="stat-lbl">Nouvelles</div></div>
-        <div className="stat-item"><div className="stat-num" style={{color:'var(--yellow)'}}>{stats.prep}</div><div className="stat-lbl">En prép.</div></div>
-        <div className="stat-item"><div className="stat-num">{commandes.length}</div><div className="stat-lbl">Total</div></div>
-        <div style={{ marginLeft:'auto', padding:'8px 16px', display:'flex', alignItems:'center' }}>
-          <span style={{ fontSize:'0.7rem', color:'var(--green)' }}>✅ Prêtes → disparaissent</span>
-        </div>
+      <div className="statbar">
+        <div className="stat"><span className="v red">{nbNouvelles}</span><span className="l">À lancer</span></div>
+        <div className="stat"><span className="v yellow">{nbPrep}</span><span className="l">En<br />préparation</span></div>
+        {plusTard.length > 0 && <div className="stat"><span className="v" style={{ color: 'var(--violet)' }}>{plusTard.length}</span><span className="l">En ligne<br />à venir</span></div>}
+        <div className="stat" style={{ marginLeft: 'auto' }}><span className="v">{new Date(now).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span></div>
       </div>
 
-      <div style={{ flex:1, overflow:'hidden', padding:'8px' }}>
-        {commandes.length === 0 ? (
-          <div className="empty-state"><span className="emoji">🍳</span><p>En attente de commandes...</p></div>
+      {annuler && (
+        <div className="banner banner-ok" role="status">
+          <Check size={24} /> <span className="grow">{annuler.num} envoyée à l’accueil</span>
+          <button className="btn btn-dark btn-sm" onClick={annulerPret}><Undo2 size={18} /> Annuler</button>
+        </div>
+      )}
+
+      <div className="app-scroll">
+        {premierChargement ? (
+          <div className="kgrid">{[0, 1].map(i => <div key={i} className="skel" style={{ height: 260 }} />)}</div>
+        ) : nb === 0 && plusTard.length === 0 ? (
+          <Vide ico="🍳" titre="Rien à préparer" texte="Les nouvelles commandes apparaîtront ici automatiquement." />
         ) : (
-          <AutoScrollGrid commandes={commandes} now={now} alarmCmds={alarmCmds} onStatut={changerStatut} />
-        )}
-      </div>
-    </div>
-  )
-}
-
-function AutoScrollGrid({ commandes, now, alarmCmds, onStatut }: {
-  commandes: Commande[]; now: number; alarmCmds: number[]
-  onStatut: (id:number,s:Statut)=>void
-}) {
-  const containerRef = useRef<HTMLDivElement>(null)
-  const scrollRef = useRef<any>(null)
-  const pauseRef = useRef<any>(null)
-  const nb = commandes.length
-  const fs = getFontSizes(nb)
-
-  const startScroll = useCallback(() => {
-    const container = containerRef.current
-    if (!container || nb <= 3) return
-    if (scrollRef.current) clearInterval(scrollRef.current)
-    let direction = 1
-    scrollRef.current = setInterval(() => {
-      if (!container) return
-      const maxScroll = container.scrollHeight - container.clientHeight
-      if (maxScroll <= 0) return
-      if (container.scrollTop >= maxScroll - 2) direction = -1
-      if (container.scrollTop <= 0) direction = 1
-      container.scrollTop += direction * 1.2
-    }, 25)
-  }, [nb])
-
-  const pauseScroll = useCallback(() => {
-    if (scrollRef.current) { clearInterval(scrollRef.current); scrollRef.current = null }
-    if (pauseRef.current) clearTimeout(pauseRef.current)
-    // Reprend après 3 secondes
-    pauseRef.current = setTimeout(() => startScroll(), 3000)
-  }, [startScroll])
-
-  useEffect(() => {
-    if (nb <= 3) {
-      if (scrollRef.current) { clearInterval(scrollRef.current); scrollRef.current = null }
-      return
-    }
-    // Démarre après 1 seconde
-    const t = setTimeout(() => startScroll(), 1000)
-    return () => {
-      clearTimeout(t)
-      if (scrollRef.current) clearInterval(scrollRef.current)
-      if (pauseRef.current) clearTimeout(pauseRef.current)
-    }
-  }, [nb, startScroll])
-
-  return (
-    <div ref={containerRef}
-      style={{ height:'100%', overflowY:'auto', display:'flex', flexDirection:'column', gap:'8px' }}
-      onMouseDown={pauseScroll}
-      onTouchStart={pauseScroll}
-      onWheel={pauseScroll}
-    >
-      {commandes.map(cmd => (
-        <CuisineCard key={cmd.id} cmd={cmd} now={now} fs={fs}
-          isNew={alarmCmds.includes(cmd.id)} onStatut={onStatut} />
-      ))}
-    </div>
-  )
-}
-
-function CuisineCard({ cmd, now, isNew, onStatut, fs }: {
-  cmd: Commande; now: number; isNew: boolean; fs: any
-  onStatut: (id:number,s:Statut)=>void
-}) {
-  const mins = Math.floor((now - new Date(cmd.heure_creation).getTime()) / 60000)
-  const warn = mins >= 10; const urgent = mins >= 20
-  const srcClass = cmd.source==='Deliveroo'?'source-deliveroo':cmd.source==='Uber Eats'?'source-ubereats':cmd.source==='À emporter'?'source-emporter':cmd.source==='En ligne'?'source-enligne':'source-presentiel'
-
-  return (
-    <div className={`commande-card ${cmd.statut} ${isNew?'flash-new':''}`}
-      style={{ borderLeftWidth:'4px', display:'flex', flexDirection:'column', flexShrink:0 }}>
-
-      {/* HEADER */}
-      <div style={{ padding:`${fs.pad} ${fs.pad} 6px`, display:'flex', alignItems:'center', justifyContent:'space-between' }}>
-        <div style={{ display:'flex', alignItems:'center', gap:'10px' }}>
-          <span style={{ fontFamily:'var(--font-display)', fontSize:fs.num, color: cmd.statut==='nouvelle'?'var(--red)':'var(--yellow)', lineHeight:1 }}>
-            #{String(cmd.id).padStart(3,'0')}
-          </span>
-          <span style={{ fontFamily:'var(--font-display)', fontSize:'1.1rem', color: urgent?'var(--red)':warn?'var(--yellow)':'var(--green)' }}>
-            {urgent?'🔴':warn?'🟡':'🟢'} {mins}min
-          </span>
-          {cmd.table_ref && <span style={{ fontSize:'0.75rem', color:'var(--text2)' }}>{cmd.table_ref.split('—')[0].trim()}</span>}
-        </div>
-        <div style={{ display:'flex', alignItems:'center', gap:'6px' }}>
-          <span className={`source-tag ${srcClass}`} style={{fontSize:'0.6rem'}}>{cmd.source}</span>
-          {cmd.statut==='nouvelle' && <span className="badge badge-red" style={{fontSize:'0.55rem',padding:'2px 6px'}}>NEW</span>}
-          {cmd.statut==='en_preparation' && <span className="badge" style={{background:'var(--yellow-soft)',color:'var(--yellow)',border:'1px solid var(--yellow)',fontSize:'0.55rem',padding:'2px 6px'}}>PRÉPA</span>}
-        </div>
-      </div>
-
-      {/* PLATS */}
-      <div style={{ padding:`6px ${fs.pad}`, borderTop:'1px solid var(--border)' }}>
-        {cmd.lignes.length === 0 ? (
-          <div style={{ color:'var(--text3)', fontSize:'0.85rem', fontStyle:'italic', padding:'4px 0' }}>
-            (boissons uniquement — gérées à l'accueil)
-          </div>
-        ) : (
-          cmd.lignes.map((l, i) => (
-            <div key={i} style={{ display:'flex', alignItems:'baseline', gap:'10px', padding:'4px 0', borderBottom: i < cmd.lignes.length-1 ? '1px solid var(--surface2)' : 'none' }}>
-              <span style={{ fontFamily:'var(--font-display)', fontSize:fs.num, color:'var(--red)', flexShrink:0, lineHeight:1 }}>
-                {l.quantite}×
-              </span>
-              <div>
-                <div style={{ fontFamily:'var(--font-display)', fontSize:fs.plat, color:'var(--text)', fontWeight:700, lineHeight:1.2 }}>
-                  {l.nom_plat}
-                </div>
-                {l.complement_nom && (
-                  <div style={{ fontSize:fs.comp, color:'var(--gold)', fontWeight:600 }}>↳ {l.complement_nom}</div>
-                )}
-                {l.remarque && (
-                  <div style={{ fontSize:fs.comp, color:'var(--red)', fontWeight:700 }}>⚠️ {l.remarque}</div>
-                )}
-              </div>
+          <>
+            <div className="kgrid">
+              {maintenant.map(c => <CarteCuisine key={c.id} c={c} now={now} flash={flash.includes(c.id)} onAgir={agir} />)}
             </div>
-          ))
-        )}
-        {cmd.notes && (
-          <div style={{ fontSize:fs.comp, color:'var(--red)', marginTop:'4px' }}>📝 {cmd.notes}</div>
+            {plusTard.length > 0 && (
+              <div style={{ padding: '0 12px 16px' }}>
+                <div className="section-titre" style={{ color: 'var(--violet)' }}>🌐 Commandes en ligne à venir <span className="cpt">{plusTard.length}</span></div>
+                <div className="kgrid kplustard" style={{ padding: 0 }}>
+                  {plusTard.map(c => <CarteCuisine key={c.id} c={c} now={now} flash={false} onAgir={agir} />)}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      {/* BOUTON */}
-      <div style={{ padding:`6px ${fs.pad}`, borderTop:'1px solid var(--border)' }}>
-        {cmd.statut === 'nouvelle' && (
-          <button className="btn-gold" style={{ width:'100%', fontFamily:'var(--font-display)', fontSize:fs.btn, letterSpacing:'1px', padding:'12px 8px' }}
-            onClick={() => onStatut(cmd.id, 'en_preparation')}>
-            🔥 EN PRÉPARATION
-          </button>
-        )}
-        {cmd.statut === 'en_preparation' && (
-          <button className="btn-green" style={{ width:'100%', fontFamily:'var(--font-display)', fontSize:fs.btn, letterSpacing:'1px', padding:'12px 8px' }}
-            onClick={() => onStatut(cmd.id, 'prete')}>
-            ✅ COMMANDE PRÊTE
-          </button>
+      {ruptures && <Ruptures onClose={() => setRuptures(false)} categories={['plats']} />}
+    </div>
+  )
+}
+
+function CarteCuisine({ c, now, flash, onAgir }: { c: Commande; now: number; flash: boolean; onAgir: (c: Commande, s: Statut) => void }) {
+  const mins = minutesDepuis(c.heure_creation, now)
+  const chrono = mins >= SEUILS_ATTENTE.urgent ? 'urg' : mins >= SEUILS_ATTENTE.attention ? 'warn' : 'ok'
+  const enLigne = infosEnLigne(c)
+  const table = libelleTable(c, true)
+  return (
+    <article className={`kcard ${c.statut} ${flash ? 'flash' : ''}`}>
+      <div className="kcard-head">
+        <span className="kcard-num" style={{ color: c.statut === 'nouvelle' ? 'var(--red-hi)' : 'var(--yellow)' }}>{numero(c.id)}</span>
+        {!enLigne && <span className={`kchrono ${chrono}`}>{duree(mins)}</span>}
+        <span className="grow" />
+        {table && <span style={{ fontWeight: 800, fontSize: 'calc(1.15rem * var(--k))' }}>{table}</span>}
+        <span className={`tag ${sourceClass(c.source)}`}>{sourceLabel(c.source)}</span>
+      </div>
+      {enLigne?.arrivee && (
+        <div className="kcible">
+          <span>Client à</span><span className="h">{enLigne.heure}</span>
+          <span className="grow" />
+          <span>Lancer à</span><span className="h">{heureCourte(enLigne.lancement!)}</span>
+        </div>
+      )}
+      <div className="kcard-body">
+        {c.lignes.map((l, i) => (
+          <div key={l.id ?? i} className="kl">
+            <span className="q">{l.quantite}×</span>
+            <div>
+              <div className="n">{l.nom_plat}</div>
+              {l.complement_nom && <div className="c">↳ {l.complement_nom}</div>}
+              {l.remarque && <div className="r">⚠ {l.remarque}</div>}
+            </div>
+          </div>
+        ))}
+        {c.notes && !c.notes.startsWith('Commande en ligne') && <div className="knote">📝 {c.notes}</div>}
+      </div>
+      <div className="kcard-foot">
+        {c.statut === 'nouvelle' ? (
+          <button className="btn btn-yellow btn-xl" onClick={() => onAgir(c, 'en_preparation')}><Flame size={30} /> JE LANCE</button>
+        ) : (
+          <button className="btn btn-success btn-xl" onClick={() => onAgir(c, 'prete')}><Check size={32} /> C’EST PRÊT</button>
         )}
       </div>
-    </div>
+    </article>
   )
 }
