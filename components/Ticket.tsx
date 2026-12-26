@@ -34,7 +34,7 @@ export function TicketSheet({ cmd, onClose }: { cmd: Commande; onClose: () => vo
         </div>
         <iframe title="Aperçu du ticket" srcDoc={html}
           style={{ width: '100%', maxWidth: 300, height: 460, margin: '0 auto', display: 'block', border: 0, borderRadius: 10, background: '#fff', boxShadow: '0 10px 30px rgba(0,0,0,.5)' }} />
-        <p className="faint" style={{ fontSize: '.78rem', textAlign: 'center' }}>Format imprimante thermique 58 mm · Document non fiscal</p>
+        <p className="faint" style={{ fontSize: '.78rem', textAlign: 'center' }}>Format imprimante thermique 58 mm. Document non fiscal</p>
       </div>
     </Sheet>
   )

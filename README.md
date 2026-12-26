@@ -7,7 +7,8 @@ Next.js + Supabase, déployée sur Vercel à chaque `git push` sur `main`.
 
 | Adresse | Pour qui | Ce qu'on y fait |
 |---|---|---|
-| `/` | tout le monde | Choisir son espace |
+| `/` | clients (public) | Site du restaurant : marmite 3D, plats, carte, adresse |
+| `/equipe` | l'équipe | Choisir son espace. C'est l'adresse à ouvrir sur les tablettes |
 | `/accueil` | serveuse (tablette) | Prendre une commande en 3 touches, voir ce qui est prêt, servir, imprimer le ticket, déclarer un plat épuisé |
 | `/cuisine` | cuisinière (écran fixe) | Voir les plats à préparer (jamais les boissons), « Je lance » puis « C'est prêt » |
 | `/patron` (code) | le patron | En direct, journée (ventes heure par heure, « combien entre 12h et 15h »), semaine comparée à la précédente, plats les plus vendus |
@@ -19,7 +20,7 @@ Tout s'adapte au **portrait et au paysage** (tablette tournée, téléphone, PC)
 
 ## Que faire si… ?
 
-- **La cuisine ne sonne pas** → au démarrage, toucher « DÉMARRER LE SERVICE » (obligatoire : les navigateurs bloquent le son tant qu'on n'a pas touché l'écran). Le bouton « Tester le son » permet de vérifier.
+- **La cuisine ne sonne pas** → au démarrage, toucher « Démarrer le service » (obligatoire : les navigateurs bloquent le son tant qu'on n'a pas touché l'écran). Le bouton « Tester le son » permet de vérifier.
 - **L'alarme sonne trop longtemps** → toucher l'écran. Elle s'arrête toute seule au bout d'une minute.
 - **La pastille en haut est orange « Synchro auto »** → le temps réel est coupé, l'app se met à jour toutes les 5 secondes. Rien à faire.
 - **La pastille est rouge « Hors ligne »** → plus d'Internet : vérifier le Wi-Fi / le répéteur.
@@ -40,10 +41,15 @@ Variables (Vercel) : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 ### Organisation du code
 
 ```
-app/                pages (accueil, cuisine, patron, historique, admin, commander)
+app/                site public (/) et commande en ligne (/commander)
+app/(equipe)/       écrans de l'équipe (equipe, accueil, cuisine, patron, historique, admin)
+proxy.ts            en-têtes de sécurité (CSP avec nonce), pages équipe non indexées
 app/api/commande    commande en ligne : prix recalculés côté serveur
-components/         Composer (prise de commande), Tableau (stats), Ticket, Ruptures, ui (barre, feuilles, PIN…)
+components/         Vitrine, Boutique, Suivi, Marmite (3D), GardeEquipe (connexion),
+                    Composer (prise de commande), Tableau (stats), Ticket, Ruptures, ui (barre, feuilles, PIN…)
 lib/config.ts       catégories, sources, codes, réglages d'alarme  ← une seule source de vérité
+lib/3d/             scène three.js : marmite et ingrédients, qualité adaptée à l'appareil
+lib/equipe.tsx      session et rôle de l'équipe
 lib/prix.ts         variantes de prix (tailles / formats), totaux
 lib/hooks.ts        temps réel robuste (reconnexion + synchro de secours), menu, anti-veille
 lib/sons.ts         sons partagés (alarme, bips, « prêt »)
@@ -56,9 +62,20 @@ supabase/migrations migrations SQL versionnées
 `supabase/migrations/20261201_variantes.sql` ajoute la colonne `menu.variantes` (formats à 2 ou 3 prix, ex. Petits vins 5 / 10 / 15 €).
 L'application marche avec ou sans ; une fois appliquée, `/admin` affiche l'éditeur de formats.
 
+### Verrouiller la base (à faire une fois)
+
+Tant que cette étape n'est pas faite, l'application marche comme avant (codes), mais la base reste ouverte.
+
+1. Supabase, Authentication, Users, *Add user* : créer trois comptes (patron, accueil, cuisine) en cochant *Auto Confirm User*.
+2. Copier `supabase/migrations/20261226_securite.sql` et y remplacer `ADRESSE-DU-PATRON`, `ADRESSE-DE-ACCUEIL` et `ADRESSE-DE-CUISINE` par les trois adresses (ne pas les enregistrer dans GitHub, le dépôt est public).
+3. Coller le tout dans SQL Editor et lancer. S'il manque un compte, rien n'est modifié.
+4. Se connecter une fois sur chaque tablette depuis `/equipe`.
+
+Retour arrière : `20261226_securite_retour.sql`. Tests : `supabase/tests/securite.test.mjs` (base locale PGlite, jamais la production).
+
 ## Reste à faire (voir le dossier de passation)
 
-- **Sécurité** : activer RLS + vraie authentification par rôle (les codes 1234 / 0000 ne sont qu'une barrière).
+- **Sécurité** : appliquer `20261226_securite.sql` (voir ci-dessus).
 - Colonnes dédiées pour les commandes en ligne (`client_nom`, `client_tel`, `heure_arrivee`) et numéro de ticket journalier.
 - Purge automatique après 7 jours (RGPD) ; purger les commandes de test avant la mise en service.
 - Questions à l'oncle : compléments inclus ou payants, TVA, SIRET, moyens de paiement, horaires.

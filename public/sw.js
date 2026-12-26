@@ -2,8 +2,8 @@
 // - Pages : réseau d'abord (données toujours fraîches), copie de secours si coupure.
 // - Fichiers statiques Next (/_next/static) : cache d'abord (ils sont versionnés).
 // - API et Supabase : jamais mis en cache.
-const CACHE = 'restocmd-v2'
-const PAGES = ['/', '/accueil', '/cuisine', '/patron', '/historique', '/commander']
+const CACHE = 'restocmd-v3'
+const PAGES = ['/', '/equipe', '/accueil', '/cuisine', '/patron', '/historique', '/commander']
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(PAGES)).catch(() => {}))
@@ -21,7 +21,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url)
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return
 
-  if (url.pathname.startsWith('/_next/static/') || /\.(png|svg|ico|woff2?)$/.test(url.pathname)) {
+  if (url.pathname.startsWith('/_next/static/') || /\.(png|jpg|webp|svg|ico|woff2?)$/.test(url.pathname)) {
     e.respondWith(
       caches.match(req).then(hit => hit || fetch(req).then(res => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)) }
@@ -36,7 +36,7 @@ self.addEventListener('fetch', e => {
       fetch(req).then(res => {
         const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy))
         return res
-      }).catch(() => caches.match(req).then(hit => hit || caches.match('/'))),
+      }).catch(() => caches.match(url.pathname).then(hit => hit || caches.match('/'))),
     )
   }
 })

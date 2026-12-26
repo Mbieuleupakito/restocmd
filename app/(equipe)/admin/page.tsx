@@ -1,7 +1,8 @@
 'use client'
 import { useCallback, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { BarChart3, Lock, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { BarChart3, Lock, Pencil, Plus, Search, Soup, Trash2, X } from 'lucide-react'
+import { IconeCategorie } from '@/components/icones'
 import { Logo, PinPad, Sheet, TopBar, useAcces, useToast } from '@/components/ui'
 import { useMenu } from '@/lib/hooks'
 import { supabase } from '@/lib/supabase'
@@ -77,7 +78,7 @@ function Admin({ onSortir }: { onSortir: () => void }) {
       ? await supabase.from('menu').update(ligne).eq('id', edit.id)
       : await supabase.from('menu').insert({ ...ligne, disponible: true })
     if (error) { toast.show('Erreur : ' + error.message, 'err'); return }
-    toast.show(edit.id ? 'Article modifié ✓' : 'Article ajouté ✓')
+    toast.show(edit.id ? 'Article modifié' : 'Article ajouté')
     setEdit(null); recharger()
   }
 
@@ -102,7 +103,7 @@ function Admin({ onSortir }: { onSortir: () => void }) {
         <button className={`chip ${cat === 'tous' ? 'on' : ''}`} onClick={() => setCat('tous')}>Tout <span className="n">{menu.length}</span></button>
         {CATEGORIES.map(c => (
           <button key={c.id} className={`chip ${cat === c.id ? 'on' : ''}`} onClick={() => setCat(c.id)}>
-            {c.emoji} {c.nom} <span className="n">{menu.filter(m => m.categorie === c.id).length}</span>
+            <IconeCategorie id={c.id} /> {c.nom} <span className="n">{menu.filter(m => m.categorie === c.id).length}</span>
           </button>
         ))}
       </div>
@@ -113,22 +114,22 @@ function Admin({ onSortir }: { onSortir: () => void }) {
           </div>
           {doublons.size > 0 && (
             <button className="banner banner-warn" style={{ borderRadius: 'var(--r-lg)' }} onClick={() => setVoirDoublons(v => !v)}>
-              ⚠️ {doublons.size} articles en double dans le menu — {voirDoublons ? 'tout afficher' : 'les voir'}
+              {doublons.size} articles en double dans le menu : {voirDoublons ? 'tout afficher' : 'les voir'}
             </button>
           )}
           {!charge ? <div className="skel" style={{ height: 300 }} /> : liste.length === 0 ? (
-            <div className="empty"><div className="ico">🍽️</div><p>Aucun article.</p></div>
+            <div className="empty"><div className="ico"><Soup /></div><p>Aucun article.</p></div>
           ) : (
             <div className="col" style={{ gap: 8 }}>
               {liste.map(m => (
                 <div key={m.id} className="cart-line" style={{ opacity: m.disponible ? 1 : 0.6, borderColor: doublons.has(m.id) ? 'var(--red)' : undefined }}>
-                  <span style={{ fontSize: '1.4rem' }}>{CATEGORIES.find(c => c.id === m.categorie)?.emoji}</span>
+                  <IconeCategorie id={m.categorie} size={22} className="faint" />
                   <div className="info">
                     <div className="nm">{m.nom}</div>
                     <div className="meta">
                       <span className="gold" style={{ fontWeight: 800 }}>{prixAffiche(m)}</span>
-                      {m.complement && ' · avec accompagnement'}
-                      {m.destination === 'cuisine' ? ' · cuisine' : ' · bar'}
+                      {m.complement && ', avec accompagnement'}
+                      {m.destination === 'cuisine' ? ', cuisine' : ', bar'}
                     </div>
                   </div>
                   <button className={`tag ${m.disponible ? 'st-prete' : 'st-nouvelle'}`} style={{ minHeight: 36, padding: '0 12px' }} onClick={() => toggle(m)}>
@@ -155,9 +156,9 @@ function Admin({ onSortir }: { onSortir: () => void }) {
             <div className="col" style={{ gap: 6 }}>
               <span className="label">Catégorie</span>
               <div className="row wrap" style={{ gap: 8 }}>
-                {CATEGORIES.map(c => <button key={c.id} className={`chip ${edit.categorie === c.id ? 'on' : ''}`} onClick={() => setEdit({ ...edit, categorie: c.id })}>{c.emoji} {c.nom}</button>)}
+                {CATEGORIES.map(c => <button key={c.id} className={`chip ${edit.categorie === c.id ? 'on' : ''}`} onClick={() => setEdit({ ...edit, categorie: c.id })}><IconeCategorie id={c.id} /> {c.nom}</button>)}
               </div>
-              <span className="faint" style={{ fontSize: '.82rem' }}>{destinationDe(edit.categorie) === 'cuisine' ? '→ envoyé en cuisine' : '→ préparé au bar (jamais en cuisine)'}</span>
+              <span className="faint" style={{ fontSize: '.82rem' }}>{destinationDe(edit.categorie) === 'cuisine' ? 'Envoyé en cuisine' : 'Préparé au bar, jamais en cuisine'}</span>
             </div>
 
             {aColonneVariantes && (

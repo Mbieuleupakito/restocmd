@@ -2,26 +2,21 @@
 // Composants d'interface partagés.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Maximize, Minimize, Volume2, X } from 'lucide-react'
+import { ArrowLeft, Check, Delete, Maximize, Minimize, Volume2, X } from 'lucide-react'
 import type { EtatConnexion } from '@/lib/hooks'
+import { useEquipe } from '@/lib/equipe'
 import { debloquerSon, sonBips } from '@/lib/sons'
 
 /* ---------- Logo vectoriel ---------- */
 export function Logo({ size = 40 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <defs>
-        <linearGradient id="lg-r" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#EF2B2B" />
-          <stop offset="1" stopColor="#A50F0F" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill="url(#lg-r)" />
-      {/* Marmite stylisée + vapeur */}
-      <path d="M14 33h36v4c0 8.8-7.2 16-16 16h-4c-8.8 0-16-7.2-16-16v-4z" fill="#0A0A0B" />
-      <rect x="10" y="30" width="44" height="5" rx="2.5" fill="#D9AE4C" />
-      <path d="M24 25c-2-3 2-5 0-8M32 25c-2-3 2-5 0-8M40 25c-2-3 2-5 0-8" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" fill="none" opacity=".9" />
-      <text x="32" y="48" textAnchor="middle" fontFamily="Bebas Neue, Impact, sans-serif" fontSize="13" fill="#D9AE4C" letterSpacing="1">B</text>
+      <rect width="64" height="64" rx="15" fill="#C8170D" />
+      <g fill="#FFF7EA">
+        <path d="M32 9a4.500 4.500 0 0 1 2.800 8C43 17.800 49 21 51.500 25.500h-39C15 21 21 17.800 29.200 17A4.500 4.500 0 0 1 32 9z" />
+        <path d="M11.500 28.500h41V31H55a4 4 0 0 1 4 4v1.500a7.500 7.500 0 0 1-7.500 7.500h-1c-1.900 4.500-5.400 8-10 9.700l1.200 3.300h-4.200l-1-2.500h-9l-1 2.500h-4.200l1.200-3.300c-4.600-1.700-8.100-5.200-10-9.700h-1A7.500 7.500 0 0 1 5 36.500V35a4 4 0 0 1 4-4h2.500z" />
+      </g>
+      <path d="M32 33.500l7 7-7 7-7-7z" fill="#C8170D" />
     </svg>
   )
 }
@@ -33,7 +28,7 @@ export function NetPill({ etat }: { etat: EtatConnexion }) {
 }
 
 /* ---------- Barre du haut ---------- */
-export function TopBar({ role, roleClass, retour = '/', children, etat }: {
+export function TopBar({ role, roleClass, retour = '/equipe', children, etat }: {
   role: string; roleClass: string; retour?: string | null; children?: ReactNode; etat?: EtatConnexion
 }) {
   return (
@@ -43,9 +38,9 @@ export function TopBar({ role, roleClass, retour = '/', children, etat }: {
           <ArrowLeft size={22} />
         </Link>
       )}
-      <Link href="/" className="brand" aria-label="Accueil Le Bassamba">
+      <Link href="/equipe" className="brand" aria-label="Espace équipe">
         <Logo size={34} />
-        <span className="brand-name hide-sm">LE BASSAMBA</span>
+        <span className="brand-name hide-sm">Le Bassamba</span>
       </Link>
       <span className={`role ${roleClass}`}>{role}</span>
       <div className="actions">
@@ -111,7 +106,7 @@ export function useToast() {
 }
 
 /* ---------- État vide ---------- */
-export function Vide({ ico, titre, texte, children }: { ico: string; titre: string; texte?: string; children?: ReactNode }) {
+export function Vide({ ico, titre, texte, children }: { ico: ReactNode; titre: string; texte?: string; children?: ReactNode }) {
   return (
     <div className="empty">
       <div className="ico">{ico}</div>
@@ -160,7 +155,7 @@ export function PinPad({ longueur = 4, onValide, titre, sousTitre }: {
         {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(d => <button key={d} onClick={() => taper(d)}>{d}</button>)}
         <span />
         <button onClick={() => taper('0')}>0</button>
-        <button onClick={() => setPin(p => p.slice(0, -1))} aria-label="Effacer" style={{ fontSize: '1.4rem' }}>⌫</button>
+        <button onClick={() => setPin(p => p.slice(0, -1))} aria-label="Effacer" style={{ fontSize: '1.4rem' }}><Delete size={26} /></button>
       </div>
     </div>
   )
@@ -168,11 +163,13 @@ export function PinPad({ longueur = 4, onValide, titre, sousTitre }: {
 
 /** Garde d'accès par code (stocké pour la session de l'onglet). */
 export function useAcces(cle: string) {
-  const [ok, setOk] = useState<boolean | null>(null)
-  useEffect(() => { setOk(sessionStorage.getItem(`acces-${cle}`) === '1') }, [cle])
-  const valider = useCallback(() => { sessionStorage.setItem(`acces-${cle}`, '1'); setOk(true) }, [cle])
-  const sortir = useCallback(() => { sessionStorage.removeItem(`acces-${cle}`); setOk(false) }, [cle])
-  return { ok, valider, sortir }
+  const { verrouille, role, sortir: deconnecter } = useEquipe()
+  const [code, setCode] = useState<boolean | null>(null)
+   
+  useEffect(() => { setCode(sessionStorage.getItem(`acces-${cle}`) === '1') }, [cle])
+  const valider = useCallback(() => { sessionStorage.setItem(`acces-${cle}`, '1'); setCode(true) }, [cle])
+  const sortir = useCallback(() => { sessionStorage.removeItem(`acces-${cle}`); setCode(false); if (verrouille) deconnecter() }, [cle, verrouille, deconnecter])
+  return { ok: verrouille ? role === 'patron' : code, valider, sortir }
 }
 
 /* ---------- Écran « Démarrer le service » (débloque son + anti-veille) ---------- */
@@ -186,11 +183,11 @@ export function GateService({ titre, points, onStart }: { titre: string; points:
         <div className="muted" style={{ marginTop: 6 }}>Touchez le bouton pour activer le son et garder l’écran allumé.</div>
       </div>
       <button className="btn btn-success btn-xl big" onClick={async () => { await debloquerSon(); sonBips(); onStart() }}>
-        <Volume2 size={34} /> DÉMARRER LE SERVICE
+        <Volume2 size={34} /> Démarrer le service
       </button>
-      <ul>{points.map(p => <li key={p}>✓ {p}</li>)}</ul>
+      <ul>{points.map(p => <li key={p}><Check size={18} /> {p}</li>)}</ul>
       <button className="btn btn-ghost" onClick={async () => { await debloquerSon(); sonBips(); setTest(true) }}>
-        🔊 Tester le son {test && '— vous avez entendu ? ✓'}
+        {test ? 'Rejouer le son' : 'Tester le son'}
       </button>
     </div>
   )

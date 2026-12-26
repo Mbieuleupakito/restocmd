@@ -2,10 +2,11 @@
 // Gestion des ruptures de stock en un geste (cuisine, accueil, patron).
 import { useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
+import { IconeCategorie } from '@/components/icones'
 import { Sheet } from './ui'
 import { useMenu } from '@/lib/hooks'
 import { basculerDispo } from '@/lib/actions'
-import { CATEGORIES } from '@/lib/config'
+
 
 export function Ruptures({ onClose, categories }: { onClose: () => void; categories?: string[] }) {
   const { menu, setMenu } = useMenu(true)
@@ -34,7 +35,7 @@ export function Ruptures({ onClose, categories }: { onClose: () => void; categor
       <div className="col" style={{ gap: 8 }}>
         {liste.map(m => (
           <button key={m.id} onClick={() => toggle(m.id, !m.disponible)} className="cart-line" style={{ textAlign: 'left', borderColor: m.disponible ? undefined : 'var(--red)' }}>
-            <span style={{ fontSize: '1.3rem' }}>{CATEGORIES.find(c => c.id === m.categorie)?.emoji}</span>
+            <IconeCategorie id={m.categorie} size={20} className="faint" />
             <span className="info"><span className="nm" style={{ textDecoration: m.disponible ? 'none' : 'line-through' }}>{m.nom}</span></span>
             <span className={`tag ${m.disponible ? 'st-prete' : 'st-nouvelle'}`}>{m.disponible ? 'Disponible' : 'Épuisé'}</span>
           </button>

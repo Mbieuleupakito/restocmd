@@ -2,7 +2,7 @@
 // Tableau de bord : utilisé par /patron (avec « En direct ») et /historique.
 // Vocabulaire simple, gros chiffres, mobile d'abord.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Ban, Check, ChevronLeft, ChevronRight, Download, PackageX, TrendingDown, TrendingUp } from 'lucide-react'
+import { Ban, BarChart3, CalendarDays, Check, ChevronLeft, ChevronRight, Download, PackageX, Radio, TrendingDown, TrendingUp } from 'lucide-react'
 import { Vide, useToast } from './ui'
 import { Ruptures } from './Ruptures'
 import { supabase } from '@/lib/supabase'
@@ -51,9 +51,9 @@ export function Tableau({ avecDirect }: { avecDirect: boolean }) {
   return (
     <>
       <div className="tabs" role="tablist">
-        {avecDirect && <button className={`chip ${onglet === 'direct' ? 'on' : ''}`} onClick={() => setOnglet('direct')}>🔴 En direct</button>}
-        <button className={`chip ${onglet === 'jour' ? 'on' : ''}`} onClick={() => setOnglet('jour')}>📅 Journée</button>
-        <button className={`chip ${onglet === 'semaine' ? 'on' : ''}`} onClick={() => setOnglet('semaine')}>📊 Cette semaine</button>
+        {avecDirect && <button className={`chip ${onglet === 'direct' ? 'on' : ''}`} onClick={() => setOnglet('direct')}><Radio size={17} /> En direct</button>}
+        <button className={`chip ${onglet === 'jour' ? 'on' : ''}`} onClick={() => setOnglet('jour')}><CalendarDays size={17} /> Journée</button>
+        <button className={`chip ${onglet === 'semaine' ? 'on' : ''}`} onClick={() => setOnglet('semaine')}><BarChart3 size={17} /> Cette semaine</button>
       </div>
       <div className="app-scroll">
         <div className="container col" style={{ gap: 16, paddingBottom: 40 }}>
@@ -101,7 +101,7 @@ function Direct({ hist }: { hist: Cmd[] }) {
   const agir = async (c: Commande, s: 'servie' | 'annulee') => {
     if (s === 'annulee' && !confirm(`Annuler la commande ${numero(c.id)} ?`)) return
     setCommandes(cs => cs.filter(x => x.id !== c.id))
-    try { await changerStatut(c.id, s); toast.show(s === 'servie' ? 'Marquée servie ✓' : 'Commande annulée') } catch { toast.show('Erreur réseau', 'err') }
+    try { await changerStatut(c.id, s); toast.show(s === 'servie' ? 'Marquée servie' : 'Commande annulée') } catch { toast.show('Erreur réseau', 'err') }
   }
 
   return (
@@ -113,7 +113,7 @@ function Direct({ hist }: { hist: Cmd[] }) {
       </div>
       {bloquees.length > 0 && (
         <div className="banner banner-warn" style={{ borderRadius: 'var(--r-lg)', cursor: 'default' }}>
-          ⚠️ {bloquees.length} commande{bloquees.length > 1 ? 's' : ''} attend{bloquees.length > 1 ? 'ent' : ''} depuis plus de 30 min
+          {bloquees.length} commande{bloquees.length > 1 ? 's' : ''} attend{bloquees.length > 1 ? 'ent' : ''} depuis plus de 30 min
         </div>
       )}
       <div className="row between wrap">
@@ -121,7 +121,7 @@ function Direct({ hist }: { hist: Cmd[] }) {
         <button className="btn btn-dark" onClick={() => setRuptures(true)}><PackageX size={18} /> Plats épuisés</button>
       </div>
       {commandes.length === 0 ? (
-        <Vide ico="😌" titre="Tout est calme" texte="Aucune commande en cours pour le moment." />
+        <Vide ico={<Check />} titre="Tout est calme" texte="Aucune commande en cours pour le moment." />
       ) : (
         <div className="orders-grid">
           {commandes.map(c => {
@@ -135,12 +135,12 @@ function Direct({ hist }: { hist: Cmd[] }) {
                       <span className={`tag ${sourceClass(c.source)}`}>{sourceLabel(c.source)}</span>
                       <span className={`tag ${STATUTS[c.statut].cls}`}>{STATUTS[c.statut].label}</span>
                     </div>
-                    <span className="muted" style={{ fontSize: '.85rem' }}>{libelleTable(c) || '—'} · depuis {duree(m)}</span>
+                    <span className="muted" style={{ fontSize: '.85rem' }}>{libelleTable(c) || 'Sans table'}, depuis {duree(m)}</span>
                   </div>
                   <span className="d gold" style={{ fontSize: '1.6rem' }}>{euro(c.montant_total)}</span>
                 </div>
                 <div className="ocard-body muted" style={{ fontSize: '.9rem' }}>
-                  {c.lignes.map(l => `${l.quantite}× ${l.nom_plat}`).join(' · ')}
+                  {c.lignes.map(l => `${l.quantite}× ${l.nom_plat}`).join(', ')}
                 </div>
                 <div className="ocard-foot">
                   <button className="btn btn-success btn-sm grow" onClick={() => agir(c, 'servie')}><Check size={16} /> Servie</button>
@@ -197,7 +197,7 @@ function Journee({ hist, jour, setJour }: { hist: Cmd[]; jour: Date; setJour: (d
         <Kpi v={euro(cmds.length ? Math.round((ca / cmds.length) * 100) / 100 : 0)} l="Ticket moyen" />
       </div>
 
-      {cmds.length === 0 ? <Vide ico="📭" titre="Aucune vente" texte="Pas de commande enregistrée ce jour-là." /> : (
+      {cmds.length === 0 ? <Vide ico={<CalendarDays />} titre="Aucune vente" texte="Pas de commande enregistrée ce jour-là." /> : (
         <>
           <section className="card card-pad">
             <div className="card-title">Ventes heure par heure</div>
@@ -381,7 +381,8 @@ function TopPlats({ top }: { top: { nom: string; n: number; ca: number }[] | nul
 
 function ExportCSV({ cmds, nom }: { cmds: Cmd[]; nom: string }) {
   const exporter = () => {
-    const q = (s: unknown) => `"${String(s ?? '').replace(/"/g, '""')}"`
+    // Un nom de client commençant par = + - @ serait exécuté comme une formule par Excel : on le neutralise
+    const q = (s: unknown) => `"${String(s ?? '').replace(/^(?=[\s]*[=+\-@\t\r])/, "'").replace(/"/g, '""')}"`
     const lignes = ['Numéro;Date;Heure;Type;Table;État;Montant']
     cmds.forEach(c => {
       const d = new Date(c.heure_creation)

@@ -2,7 +2,8 @@
 // Prise de commande rapide, pensée pour une tablette tenue d'une main.
 // Portrait : carte plein écran + panier repliable en bas. Paysage : carte à gauche, panier à droite.
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, MessageSquare, Search, Send, Star, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, CupSoda, MessageSquare, Pencil, Search, Send, ShoppingBasket, Soup, Star, Trash2, X } from 'lucide-react'
+import { IconeCategorie, IconeSource } from '@/components/icones'
 import { Sheet } from './ui'
 import { CATEGORIES, SOURCES_SALLE, TABLES_RAPIDES, destinationDe } from '@/lib/config'
 import { COMPLEMENTS } from '@/lib/menu'
@@ -77,11 +78,11 @@ export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
     try {
       if (edition) {
         await modifierCommande(edition.id, { source, table_ref: table, notes, lignes: panier })
-        onEnvoye(`Commande ${numero(edition.id)} modifiée ✓`)
+        onEnvoye(`Commande ${numero(edition.id)} modifiée`)
       } else {
         const id = await creerCommande({ source, table_ref: table, notes, lignes: panier })
         const plats = panier.some(l => l.destination === 'cuisine')
-        onEnvoye(`Commande ${numero(id)} envoyée ${plats ? 'en cuisine' : '(boissons)'} ✓`)
+        onEnvoye(`Commande ${numero(id)} envoyée ${plats ? 'en cuisine' : '(boissons)'}`)
       }
       onClose()
     } catch (e) {
@@ -102,7 +103,7 @@ export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
           <div className="seg" role="radiogroup" aria-label="Type de commande">
             {SOURCES_SALLE.map(s => (
               <button key={s.id} className={source === s.id ? 'on' : ''} onClick={() => setSource(s.id)} role="radio" aria-checked={source === s.id}>
-                <span>{s.emoji}</span><span className="ellipsis">{s.label}</span>
+                <IconeSource id={s.id} /><span className="ellipsis">{s.label}</span>
               </button>
             ))}
           </div>
@@ -140,18 +141,18 @@ export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
                 if (!n) return null
                 return (
                   <button key={c.id} className={`chip ${onglet === c.id ? 'on' : ''}`} onClick={() => setOnglet(c.id)}>
-                    {c.emoji} {c.nom}
+                    <IconeCategorie id={c.id} /> {c.nom}
                   </button>
                 )
               })}
-              <button className={`chip ${onglet === 'libre' ? 'on' : ''}`} onClick={() => setOnglet('libre')}>✏️ Hors carte</button>
+              <button className={`chip ${onglet === 'libre' ? 'on' : ''}`} onClick={() => setOnglet('libre')}><Pencil size={17} /> Hors carte</button>
             </div>
           )}
 
           {onglet === 'libre' && !q ? (
             <SaisieLibre onAjout={l => { ajouter(l); setPanierOuvert(true) }} />
           ) : articles.length === 0 ? (
-            <div className="empty" style={{ padding: 30 }}><div className="ico">🔍</div><p>Aucun article trouvé.</p></div>
+            <div className="empty" style={{ padding: 30 }}><div className="ico"><Search /></div><p>Aucun article trouvé.</p></div>
           ) : (
             <div className="tiles">
               {articles.map(m => (
@@ -171,12 +172,12 @@ export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
         {/* ------- PANIER ------- */}
         <aside className={`panier-zone ${panierOuvert ? '' : 'ferme'}`} aria-label="Panier">
           <button className="panier-toggle row between" onClick={() => setPanierOuvert(o => !o)} style={{ padding: '12px 14px 4px', width: '100%' }}>
-            <span className="label">Panier · {nbArticles} article{nbArticles > 1 ? 's' : ''}</span>
+            <span className="label">Panier, {nbArticles} article{nbArticles > 1 ? 's' : ''}</span>
             {panierOuvert ? <ChevronDown size={20} /> : <ChevronUp size={20} />}
           </button>
           <div className="panier-detail">
             {panier.length === 0 ? (
-              <div className="empty" style={{ padding: 24 }}><div className="ico">🧺</div><p>Touchez un plat pour l’ajouter.</p></div>
+              <div className="empty" style={{ padding: 24 }}><div className="ico"><ShoppingBasket /></div><p>Touchez un plat pour l’ajouter.</p></div>
             ) : (
               panier.map((l, i) => (
                 <div key={i} className="col" style={{ gap: 6 }}>
@@ -184,10 +185,10 @@ export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
                     <div className="info">
                       <div className="nm">{l.nom_plat}</div>
                       <div className="meta">
-                        {l.complement_nom && <span className="gold">+ {l.complement_nom} · </span>}
+                        {l.complement_nom && <span className="gold">+ {l.complement_nom}, </span>}
                         {euro(l.prix_unitaire)} {l.destination === 'cuisine' ? '· cuisine' : '· bar'}
                       </div>
-                      {l.remarque && <div className="red" style={{ fontSize: '.85rem', fontWeight: 700 }}>⚠ {l.remarque}</div>}
+                      {l.remarque && <div className="red" style={{ fontSize: '.85rem', fontWeight: 700 }}>{l.remarque}</div>}
                     </div>
                     <button className="icon-btn" aria-label="Remarque" onClick={() => setRemarqueIdx(remarqueIdx === i ? null : i)}><MessageSquare size={18} /></button>
                     <div className="stepper">
@@ -275,7 +276,7 @@ function ChoixArticle({ item, onClose, onAjout }: { item: MenuItem; onClose: () 
             <button onClick={() => setQte(q => q + 1)} aria-label="Plus">+</button>
           </div>
           <button className="btn btn-primary btn-lg grow" onClick={() => onAjout(ligneDe(item, v, comp, qte, rem.trim()))}>
-            Ajouter · {euro((v.prix + supp) * qte)}
+            Ajouter {euro((v.prix + supp) * qte)}
           </button>
         </>
       }
@@ -334,8 +335,8 @@ function SaisieLibre({ onAjout }: { onAjout: (l: Ligne) => void }) {
       <div className="row" style={{ gap: 10 }}>
         <input value={prix} onChange={e => setPrix(e.target.value)} inputMode="decimal" placeholder="Prix €" style={{ maxWidth: 140 }} />
         <div className="seg grow">
-          <button className={dest === 'cuisine' ? 'on' : ''} onClick={() => setDest('cuisine')}>🍛 Cuisine</button>
-          <button className={dest === 'accueil' ? 'on' : ''} onClick={() => setDest('accueil')}>🥤 Bar</button>
+          <button className={dest === 'cuisine' ? 'on' : ''} onClick={() => setDest('cuisine')}><Soup size={18} /> Cuisine</button>
+          <button className={dest === 'accueil' ? 'on' : ''} onClick={() => setDest('accueil')}><CupSoda size={18} /> Bar</button>
         </div>
       </div>
       <div className="row between">

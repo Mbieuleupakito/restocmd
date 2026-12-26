@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { BarChart3, Check, ChevronDown, ChevronUp, Flame, PackageX, Pencil, Plus, Receipt, Search, Trash2, Volume2, X } from 'lucide-react'
+import { BarChart3, Check, ChevronDown, ChevronUp, ConciergeBell, CupSoda, Flame, PackageX, Pencil, Plus, Receipt, Search, Soup, Trash2, Volume2, X } from 'lucide-react'
 import { TopBar, Vide, useToast } from '@/components/ui'
 import { Composer } from '@/components/Composer'
 import { TicketSheet } from '@/components/Ticket'
@@ -73,7 +73,7 @@ export default function AccueilPage() {
     setPretes(p => p.filter(id => id !== c.id))
     try {
       await changerStatut(c.id, s)
-      if (s === 'servie') toast.show(`${numero(c.id)} servie ✓`)
+      if (s === 'servie') toast.show(`${numero(c.id)} servie`)
     } catch { toast.show('Erreur réseau, réessayez', 'err') }
   }
 
@@ -98,7 +98,7 @@ export default function AccueilPage() {
             Plat prêt ! {pretes.map(id => {
               const c = commandes.find(x => x.id === id)
               return `${numero(id)}${c ? ' ' + libelleTable(c, true) : ''}`
-            }).join(' · ')} — allez le chercher
+            }).join(', ')}, allez le chercher
           </span>
           <X size={20} />
         </button>
@@ -119,14 +119,14 @@ export default function AccueilPage() {
         {premierChargement ? (
           <div className="orders-grid">{[0, 1, 2].map(i => <div key={i} className="skel" style={{ height: 180 }} />)}</div>
         ) : aServir.length + enCours.length === 0 && !recherche ? (
-          <Vide ico="🛎️" titre="Aucune commande en cours" texte="Touchez « Nouvelle commande » pour commencer.">
+          <Vide ico={<ConciergeBell />} titre="Aucune commande en cours" texte="Touchez « Nouvelle commande » pour commencer.">
             <button className="btn btn-primary btn-lg" onClick={() => setComposer({ edition: null })}><Plus size={22} /> Nouvelle commande</button>
           </Vide>
         ) : (
           <>
             {aServir.length > 0 && (
               <>
-                <h2 className="section-titre green">✅ À servir <span className="cpt">{aServir.length}</span></h2>
+                <h2 className="section-titre green"><Check size={20} /> À servir <span className="cpt">{aServir.length}</span></h2>
                 <div className="orders-grid">
                   {aServir.map(c => <CarteCommande key={c.id} c={c} now={now} onStatut={statut} onEdit={() => setComposer({ edition: c })} onTicket={() => setTicket(c)} onDelete={() => supprimer(c)} />)}
                 </div>
@@ -134,7 +134,7 @@ export default function AccueilPage() {
             )}
             {enCours.length > 0 && (
               <>
-                <h2 className="section-titre">🔥 En cours <span className="cpt">{enCours.length}</span></h2>
+                <h2 className="section-titre"><Flame size={20} /> En cours <span className="cpt">{enCours.length}</span></h2>
                 <div className="orders-grid">
                   {enCours.map(c => <CarteCommande key={c.id} c={c} now={now} onStatut={statut} onEdit={() => setComposer({ edition: c })} onTicket={() => setTicket(c)} onDelete={() => supprimer(c)} />)}
                 </div>
@@ -194,7 +194,7 @@ function CarteCommande({ c, now, onStatut, onEdit, onTicket, onDelete }: {
       <div className="ocard-head" onClick={() => setOuvert(o => !o)} style={{ cursor: 'pointer' }}>
         <div className="col" style={{ gap: 4 }}>
           <span className="ocard-num">{numero(c.id)}</span>
-          <span className="faint" style={{ fontSize: '.78rem', fontWeight: 700 }}>{heureCourte(c.heure_creation)}{actif && ` · ${duree(mins)}`}</span>
+          <span className="faint" style={{ fontSize: '.78rem', fontWeight: 700 }}>{heureCourte(c.heure_creation)}{actif && `, ${duree(mins)}`}</span>
         </div>
         <div className="col grow" style={{ gap: 6, alignItems: 'flex-start' }}>
           <div className="row wrap" style={{ gap: 6 }}>
@@ -211,14 +211,14 @@ function CarteCommande({ c, now, onStatut, onEdit, onTicket, onDelete }: {
         <div className="ocard-body">
           {plats.length > 0 && (
             <>
-              <div className="groupe-titre red">🍛 Cuisine</div>
+              <div className="groupe-titre red"><Soup size={16} /> Cuisine</div>
               {plats.map((l, i) => (
                 <div key={l.id ?? i} className="lgn">
                   <span className="q red">{l.quantite}×</span>
                   <div className="grow">
                     <div className="n">{l.nom_plat}</div>
-                    {l.complement_nom && <div className="sub">↳ {l.complement_nom}</div>}
-                    {l.remarque && <div className="rem">⚠ {l.remarque}</div>}
+                    {l.complement_nom && <div className="sub">+ {l.complement_nom}</div>}
+                    {l.remarque && <div className="rem">{l.remarque}</div>}
                   </div>
                 </div>
               ))}
@@ -226,16 +226,16 @@ function CarteCommande({ c, now, onStatut, onEdit, onTicket, onDelete }: {
           )}
           {boissons.length > 0 && (
             <>
-              <div className="groupe-titre blue">🥤 Bar — à préparer ici</div>
+              <div className="groupe-titre blue"><CupSoda size={16} /> Bar, à préparer ici</div>
               {boissons.map((l, i) => (
                 <div key={l.id ?? i} className="lgn">
                   <span className="q blue">{l.quantite}×</span>
-                  <div className="grow"><div className="n">{l.nom_plat}</div>{l.remarque && <div className="rem">⚠ {l.remarque}</div>}</div>
+                  <div className="grow"><div className="n">{l.nom_plat}</div>{l.remarque && <div className="rem">{l.remarque}</div>}</div>
                 </div>
               ))}
             </>
           )}
-          {c.notes && <div className="muted" style={{ marginTop: 6, fontSize: '.88rem' }}>📝 {c.notes}</div>}
+          {c.notes && <div className="muted" style={{ marginTop: 6, fontSize: '.88rem' }}>{c.notes}</div>}
         </div>
       )}
 

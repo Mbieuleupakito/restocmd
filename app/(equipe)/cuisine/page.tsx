@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BellOff, Check, Flame, PackageX, Undo2 } from 'lucide-react'
+import { BellOff, BellRing, Check, ChefHat, Flame, Globe, PackageX, Undo2 } from 'lucide-react'
 import { BoutonPleinEcran, GateService, TopBar, Vide } from '@/components/ui'
 import { Ruptures } from '@/components/Ruptures'
 import { useAntiVeille, useCommandes, useMaintenant } from '@/lib/hooks'
@@ -134,7 +134,7 @@ export default function CuisinePage() {
     <div className="app kitchen" data-densite={densite}>
       {!demarre && (
         <GateService
-          titre="CUISINE"
+          titre="Cuisine"
           points={['Alarme forte si la cuisine est vide', '3 bips discrets si vous êtes déjà occupée', 'Les boissons n’apparaissent jamais ici']}
           onStart={() => { setDemarre(true); memoriser(visibles.filter(c => c.statut !== 'nouvelle').map(c => c.id)) }}
         />
@@ -143,8 +143,8 @@ export default function CuisinePage() {
       {alarme && (
         <div className="alarm" onClick={stopAlarme} role="alertdialog" aria-label="Nouvelle commande">
           <div className="alarm-box">
-            <div className="t">🔔 NOUVELLE COMMANDE</div>
-            <div className="s">TOUCHER POUR COUPER</div>
+            <div className="t"><BellRing size="1em" /> Nouvelle commande</div>
+            <div className="s">Toucher pour couper</div>
           </div>
         </div>
       )}
@@ -173,7 +173,7 @@ export default function CuisinePage() {
         {premierChargement ? (
           <div className="kgrid">{[0, 1].map(i => <div key={i} className="skel" style={{ height: 260 }} />)}</div>
         ) : nb === 0 && plusTard.length === 0 ? (
-          <Vide ico="🍳" titre="Rien à préparer" texte="Les nouvelles commandes apparaîtront ici automatiquement." />
+          <Vide ico={<ChefHat />} titre="Rien à préparer" texte="Les nouvelles commandes apparaîtront ici automatiquement." />
         ) : (
           <>
             <div className="kgrid">
@@ -181,7 +181,7 @@ export default function CuisinePage() {
             </div>
             {plusTard.length > 0 && (
               <div style={{ padding: '0 12px 16px' }}>
-                <div className="section-titre" style={{ color: 'var(--violet)' }}>🌐 Commandes en ligne à venir <span className="cpt">{plusTard.length}</span></div>
+                <div className="section-titre" style={{ color: 'var(--violet)' }}><Globe size={20} /> Commandes en ligne à venir <span className="cpt">{plusTard.length}</span></div>
                 <div className="kgrid kplustard" style={{ padding: 0 }}>
                   {plusTard.map(c => <CarteCuisine key={c.id} c={c} now={now} flash={false} onAgir={agir} />)}
                 </div>
@@ -223,18 +223,18 @@ function CarteCuisine({ c, now, flash, onAgir }: { c: Commande; now: number; fla
             <span className="q">{l.quantite}×</span>
             <div>
               <div className="n">{l.nom_plat}</div>
-              {l.complement_nom && <div className="c">↳ {l.complement_nom}</div>}
-              {l.remarque && <div className="r">⚠ {l.remarque}</div>}
+              {l.complement_nom && <div className="c">+ {l.complement_nom}</div>}
+              {l.remarque && <div className="r">{l.remarque}</div>}
             </div>
           </div>
         ))}
-        {c.notes && !c.notes.startsWith('Commande en ligne') && <div className="knote">📝 {c.notes}</div>}
+        {c.notes && !c.notes.startsWith('Commande en ligne') && <div className="knote">{c.notes}</div>}
       </div>
       <div className="kcard-foot">
         {c.statut === 'nouvelle' ? (
-          <button className="btn btn-yellow btn-xl" onClick={() => onAgir(c, 'en_preparation')}><Flame size={30} /> JE LANCE</button>
+          <button className="btn btn-yellow btn-xl" onClick={() => onAgir(c, 'en_preparation')}><Flame size={30} /> Je lance</button>
         ) : (
-          <button className="btn btn-success btn-xl" onClick={() => onAgir(c, 'prete')}><Check size={32} /> C’EST PRÊT</button>
+          <button className="btn btn-success btn-xl" onClick={() => onAgir(c, 'prete')}><Check size={32} /> C’est prêt</button>
         )}
       </div>
     </article>

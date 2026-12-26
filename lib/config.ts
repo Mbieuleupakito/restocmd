@@ -2,24 +2,27 @@
 // Une seule source de vérité (avant : copiée dans 3 fichiers).
 import type { Destination, Source, Statut } from './types'
 
-export const CATEGORIES: { id: string; nom: string; destination: Destination; emoji: string }[] = [
-  { id: 'plats',      nom: 'Plats',      destination: 'cuisine', emoji: '🍛' },
-  { id: 'bieres',     nom: 'Bières',     destination: 'accueil', emoji: '🍺' },
-  { id: 'vins',       nom: 'Vins',       destination: 'accueil', emoji: '🍷' },
-  { id: 'sodas',      nom: 'Sodas',      destination: 'accueil', emoji: '🥤' },
-  { id: 'champagnes', nom: 'Champagnes', destination: 'accueil', emoji: '🍾' },
-  { id: 'whiskys',    nom: 'Whiskys',    destination: 'accueil', emoji: '🥃' },
-  { id: 'formules',   nom: 'Formules',   destination: 'accueil', emoji: '🎯' },
+export const CATEGORIES: { id: string; nom: string; destination: Destination; alcool?: boolean }[] = [
+  { id: 'plats',      nom: 'Plats',      destination: 'cuisine' },
+  { id: 'bieres',     nom: 'Bières',     destination: 'accueil', alcool: true },
+  { id: 'vins',       nom: 'Vins',       destination: 'accueil', alcool: true },
+  { id: 'sodas',      nom: 'Sodas',      destination: 'accueil' },
+  { id: 'champagnes', nom: 'Champagnes', destination: 'accueil', alcool: true },
+  { id: 'whiskys',    nom: 'Whiskys',    destination: 'accueil', alcool: true },
+  { id: 'formules',   nom: 'Formules',   destination: 'accueil' },
 ]
+
+/** Mention légale affichée avant les boissons alcoolisées. */
+export const MENTION_ALCOOL = 'Vente interdite aux moins de 18 ans. L’abus d’alcool est dangereux pour la santé, à consommer avec modération.'
 
 export const destinationDe = (categorie: string): Destination =>
   CATEGORIES.find(c => c.id === categorie)?.destination ?? 'cuisine'
 
-export const SOURCES_SALLE: { id: Source; label: string; emoji: string }[] = [
-  { id: 'Présentiel', label: 'Sur place',  emoji: '🍽️' },
-  { id: 'À emporter', label: 'À emporter', emoji: '🛍️' },
-  { id: 'Deliveroo',  label: 'Deliveroo',  emoji: '🛵' },
-  { id: 'Uber Eats',  label: 'Uber Eats',  emoji: '🚲' },
+export const SOURCES_SALLE: { id: Source; label: string }[] = [
+  { id: 'Présentiel', label: 'Sur place' },
+  { id: 'À emporter', label: 'À emporter' },
+  { id: 'Deliveroo',  label: 'Deliveroo' },
+  { id: 'Uber Eats',  label: 'Uber Eats' },
 ]
 
 export const sourceClass = (s: string) =>
