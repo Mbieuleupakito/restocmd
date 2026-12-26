@@ -126,7 +126,7 @@ export default function AccueilPage() {
   return (
     <div className="app">
       <TopBar role="Accueil" etat={etat}>
-        {!son && <button className="icon-btn" onClick={() => debloquerSon().then(setSon)}><Volume2 size={20} /><span className="hide-sm">Activer le son</span></button>}
+        {!son && <button className="icon-btn" aria-label="Activer le son" onClick={() => debloquerSon().then(setSon)}><Volume2 size={20} /><span className="hide-sm">Activer le son</span></button>}
         <button className="icon-btn" onClick={() => setPanneau('jour')} aria-label="Commandes du jour"><ClipboardList size={21} /><span className="hide-sm">Du jour</span></button>
         <button className="icon-btn" onClick={() => setPanneau('ruptures')} aria-label="Plats épuisés"><PackageX size={21} /><span className="hide-sm">Épuisés</span></button>
         <button className="icon-btn" onClick={() => setPanneau('ventes')} aria-label="Mes ventes"><UserRound size={21} /><span className="hide-sm">{serveuse.nom || 'Mes ventes'}</span></button>

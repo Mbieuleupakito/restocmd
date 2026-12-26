@@ -60,8 +60,8 @@
 @media (max-aspect-ratio: 1/1) {
   .s-panneau { align-items: flex-end; padding-bottom: calc(44px + var(--safe-b)); }
   .s-ouverture { align-items: flex-start; padding: calc(104px + var(--safe-t)) 0 0; }
-  .s-ouverture h1 { font-size: clamp(2.7rem, 12.6vw, 5.6rem); }
-  .s-plat h2 { font-size: clamp(2.3rem, 10.4vw, 4.6rem); }
+  .s-ouverture h1 { font-size: clamp(2.4rem, min(12.6vw, 9.5vh), 5.6rem); }
+  .s-plat h2 { font-size: clamp(2.1rem, min(10.4vw, 8vh), 4.6rem); }
   .s-ouverture p, .s-plat p { margin-top: 14px; }
   .s-panneau .s-actions { margin-top: 20px; }
   .s-scene img { left: 0; width: 100%; padding: 44vh 0 0; }

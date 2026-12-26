@@ -38,14 +38,15 @@ export function Vitrine({ menu }: { menu: MenuItem[] }) {
       const r = recit.current
       if (!r) return
       const h = window.innerHeight, l = window.innerWidth, large = l > h, carre = large && l / h < 1.5
+      const trapu = Math.max(1, l / h / 0.58) // fenêtre haute mais presque carrée : assiette plus petite et plus basse
       const haut = -r.getBoundingClientRect().top, p = Math.min(RECIT.length, Math.max(0, haut / h)), n = Math.round(p), v = Math.min(1, p / 0.8)
       setEtape(haut > (RECIT.length + 0.92) * h ? -1 : n)
       plat.current?.regler({
         plat: n ? RECIT[n - 1].cle : HERO,
         dessus: 0.3 + v * 0.24,
         dx: large ? (carre ? 0.25 : 0.235) : 0,
-        dy: large ? 0.02 : 0.2 - v * 0.36,
-        recul: large ? (carre ? 1.5 : n ? 1.06 : 1.2) : 0.86,
+        dy: large ? 0.02 : 0.2 + (trapu - 1) * 0.1 - v * 0.36,
+        recul: large ? (carre ? 1.5 : n ? 1.06 : 1.2) : 0.86 * trapu,
         vapeur: n ? 0.75 : 0.45,
       })
     }

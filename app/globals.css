@@ -454,6 +454,8 @@ button.stat.on { border-color:var(--gold); }
 }
 
 /* ---------- Ajustements orientation / tailles ---------- */
+.topbar .icon-btn { white-space:nowrap; }
+@media (max-width:800px) { .topbar .icon-btn .hide-sm { display:none; } }
 @media (max-width:480px) {
   .seg button { flex-direction:column; gap:0; font-size:.78rem; }
   :root { --topbar:56px; }
