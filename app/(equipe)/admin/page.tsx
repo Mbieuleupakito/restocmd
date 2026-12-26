@@ -95,7 +95,7 @@ function Admin({ onSortir }: { onSortir: () => void }) {
 
   return (
     <div className="app">
-      <TopBar role="Menu" roleClass="role-admin">
+      <TopBar role="Menu">
         <Link href="/historique" className="icon-btn"><BarChart3 size={20} /><span className="hide-sm">Statistiques</span></Link>
         <button className="icon-btn" onClick={onSortir} aria-label="Verrouiller"><Lock size={20} /></button>
       </TopBar>

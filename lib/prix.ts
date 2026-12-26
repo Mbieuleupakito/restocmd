@@ -38,7 +38,7 @@ export const prixAffiche = (item: MenuItem) => {
 
 export function euro(n: number | string | null | undefined, symbole = true) {
   const v = Number(n) || 0
-  const s = Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',')
+  const s = (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', ',')).replace(/\B(?=(\d{3})+(?!\d))/, '\u202f')
   return symbole ? `${s} €` : s
 }
 

@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { BarChart3, BookOpen, ChefHat, ConciergeBell, LayoutDashboard, LogOut, Store } from 'lucide-react'
+import { BarChart3, BookOpen, ChefHat, ConciergeBell, LayoutDashboard, LogOut, QrCode, Store } from 'lucide-react'
 import { Logo } from '@/components/ui'
 import { aDroit } from '@/components/GardeEquipe'
 import { useEquipe } from '@/lib/equipe'
@@ -12,6 +12,7 @@ const GRANDS = [
 const PETITS = [
   { id: 'patron', titre: 'Patron', Icon: LayoutDashboard },
   { id: 'historique', titre: 'Historique', Icon: BarChart3 },
+  { id: 'tables', titre: 'QR codes', Icon: QrCode },
   { id: 'admin', titre: 'Carte et prix', Icon: BookOpen },
 ]
 

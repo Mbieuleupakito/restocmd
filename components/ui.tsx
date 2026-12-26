@@ -5,31 +5,20 @@ import Link from 'next/link'
 import { ArrowLeft, Check, Delete, Maximize, Minimize, Volume2, X } from 'lucide-react'
 import type { EtatConnexion } from '@/lib/hooks'
 import { useEquipe } from '@/lib/equipe'
+import { Logo } from './Logo'
 import { debloquerSon, sonBips } from '@/lib/sons'
 
-/* ---------- Logo vectoriel ---------- */
-export function Logo({ size = 40 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="15" fill="#C8170D" />
-      <g fill="#FFF7EA">
-        <path d="M32 9a4.500 4.500 0 0 1 2.800 8C43 17.800 49 21 51.500 25.500h-39C15 21 21 17.800 29.200 17A4.500 4.500 0 0 1 32 9z" />
-        <path d="M11.500 28.500h41V31H55a4 4 0 0 1 4 4v1.500a7.500 7.500 0 0 1-7.500 7.500h-1c-1.900 4.500-5.400 8-10 9.700l1.200 3.300h-4.200l-1-2.500h-9l-1 2.500h-4.200l1.200-3.300c-4.600-1.700-8.100-5.200-10-9.700h-1A7.500 7.500 0 0 1 5 36.500V35a4 4 0 0 1 4-4h2.500z" />
-      </g>
-      <path d="M32 33.500l7 7-7 7-7-7z" fill="#C8170D" />
-    </svg>
-  )
-}
+export { Logo } from './Logo'
 
 /* ---------- Pastille réseau ---------- */
 export function NetPill({ etat }: { etat: EtatConnexion }) {
-  const txt = etat === 'en_ligne' ? 'En direct' : etat === 'secours' ? 'Synchro auto' : etat === 'connexion' ? 'Connexion…' : 'Hors ligne'
+  const txt = etat === 'en_ligne' ? 'En direct' : etat === 'secours' ? 'Synchro auto' : etat === 'connexion' ? 'Connexion' : 'Hors ligne'
   return <span className={`net ${etat}`} role="status" aria-live="polite">{txt}</span>
 }
 
 /* ---------- Barre du haut ---------- */
-export function TopBar({ role, roleClass, retour = '/equipe', children, etat }: {
-  role: string; roleClass: string; retour?: string | null; children?: ReactNode; etat?: EtatConnexion
+export function TopBar({ role, retour = '/equipe', children, etat }: {
+  role: string; retour?: string | null; children?: ReactNode; etat?: EtatConnexion
 }) {
   return (
     <header className="topbar">
@@ -39,10 +28,9 @@ export function TopBar({ role, roleClass, retour = '/equipe', children, etat }: 
         </Link>
       )}
       <Link href="/equipe" className="brand" aria-label="Espace équipe">
-        <Logo size={34} />
-        <span className="brand-name hide-sm">Le Bassamba</span>
+        <Logo size={42} />
+        <span className="brand-name hide-sm">{role}</span>
       </Link>
-      <span className={`role ${roleClass}`}>{role}</span>
       <div className="actions">
         {etat && <NetPill etat={etat} />}
         {children}
@@ -179,7 +167,7 @@ export function GateService({ titre, points, onStart }: { titre: string; points:
     <div className="gate">
       <Logo size={76} />
       <div>
-        <div className="d" style={{ fontSize: 'clamp(2.4rem, 7vw, 3.6rem)', color: 'var(--red-hi)' }}>{titre}</div>
+        <div className="d" style={{ fontFamily: 'var(--font-e)', fontWeight: 400, fontSize: 'clamp(2rem, 6vw, 3rem)' }}>{titre}</div>
         <div className="muted" style={{ marginTop: 6 }}>Touchez le bouton pour activer le son et garder l’écran allumé.</div>
       </div>
       <button className="btn btn-success btn-xl big" onClick={async () => { await debloquerSon(); sonBips(); onStart() }}>

@@ -9,7 +9,7 @@ import { Logo } from './ui'
 
 const DROITS: Record<string, RoleEquipe[]> = {
   equipe: ['patron', 'accueil', 'cuisine'], cuisine: ['patron', 'accueil', 'cuisine'], accueil: ['patron', 'accueil'],
-  historique: ['patron', 'accueil'], patron: ['patron'], admin: ['patron'],
+  historique: ['patron', 'accueil'], tables: ['patron', 'accueil'], patron: ['patron'], admin: ['patron'],
 }
 export const aDroit = (page: string, role: RoleEquipe | null) => !!role && (DROITS[page] ?? ['patron']).includes(role)
 

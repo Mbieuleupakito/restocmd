@@ -7,14 +7,20 @@ Next.js + Supabase, déployée sur Vercel à chaque `git push` sur `main`.
 
 | Adresse | Pour qui | Ce qu'on y fait |
 |---|---|---|
-| `/` | clients (public) | Site du restaurant : marmite 3D, plats, carte, adresse |
+| `/` | clients (public) | Site du restaurant : plats en 3D, carte, adresse |
 | `/equipe` | l'équipe | Choisir son espace. C'est l'adresse à ouvrir sur les tablettes |
-| `/accueil` | serveuse (tablette) | Prendre une commande en 3 touches, voir ce qui est prêt, servir, imprimer le ticket, déclarer un plat épuisé |
-| `/cuisine` | cuisinière (écran fixe) | Voir les plats à préparer (jamais les boissons), « Je lance » puis « C'est prêt » |
-| `/patron` (code) | le patron | En direct, journée (ventes heure par heure, « combien entre 12h et 15h »), semaine comparée à la précédente, plats les plus vendus |
+| `/accueil` | serveuse (tablette) | « À faire maintenant » (appels, plats prêts, boissons), plan de salle, prise de commande, ticket, « Donner au client », « Mes ventes » |
+| `/tables` | patron, accueil | QR codes des tables, à imprimer et découper |
+| `/cuisine` | cuisinière (écran fixe) | Voir les plats à préparer (jamais les boissons), « Je lance » puis « C'est prêt », total « Par plat », rappel des commandes envoyées |
+| `/patron` (code) | le patron | En ce moment, puis jour, hier, 7 jours, 30 jours, mois ou date au choix : ventes comparées, heures, origines, ventes par serveuse, plats, boissons, tables, export |
 | `/historique` | accueil | Mêmes chiffres, sans les actions |
 | `/admin` (code) | gérant | Gérer le menu : ajouter, modifier, prix à deux tailles, épuisé, doublons |
-| `/commander` | clients (public) | Commander en ligne, choisir l'heure d'arrivée, suivre l'état de la commande |
+| `/commander` | clients (public) | Commander à distance (nom, téléphone, heure) et suivre la commande |
+| `/commander?table=4` | clients à table | Page du QR code : commande directe en cuisine, suivi, appeler la serveuse, demander l'addition |
+
+**Tablette donnée au client** : à l'accueil, ouvrir la table puis « Donner au client ». La tablette ne montre plus que la carte ; le cadenas et le code `CODES.tablette` (`lib/config.ts`) la rendent à la serveuse.
+
+**QR codes** : l'adresse imprimée vient de `SITE_URL` (`lib/config.ts`). Changer d'adresse oblige à réimprimer. Les tables viennent de `TABLES_RAPIDES`.
 
 Tout s'adapte au **portrait et au paysage** (tablette tournée, téléphone, PC).
 
@@ -25,8 +31,8 @@ Tout s'adapte au **portrait et au paysage** (tablette tournée, téléphone, PC)
 - **La pastille en haut est orange « Synchro auto »** → le temps réel est coupé, l'app se met à jour toutes les 5 secondes. Rien à faire.
 - **La pastille est rouge « Hors ligne »** → plus d'Internet : vérifier le Wi-Fi / le répéteur.
 - **La cuisinière a appuyé « C'est prêt » par erreur** → bouton « Annuler » pendant 8 secondes.
-- **Un plat est épuisé** → bouton « Ruptures » (accueil, cuisine ou patron) : il disparaît de la prise de commande et du site client.
-- **La cuisine a oublié de valider** → à l'accueil, « Marquer prête ».
+- **Un plat est épuisé** → bouton « Épuisés » (accueil, cuisine ou patron) : il disparaît de la prise de commande et du site client.
+- **La cuisine a oublié de valider** → à l'accueil, ouvrir la table puis « Déjà prête ».
 
 ## Développement
 
@@ -45,10 +51,13 @@ app/                site public (/) et commande en ligne (/commander)
 app/(equipe)/       écrans de l'équipe (equipe, accueil, cuisine, patron, historique, admin)
 proxy.ts            en-têtes de sécurité (CSP avec nonce), pages équipe non indexées
 app/api/commande    commande en ligne : prix recalculés côté serveur
-components/         Vitrine, Boutique, Suivi, Marmite (3D), GardeEquipe (connexion),
-                    Composer (prise de commande), Tableau (stats), Ticket, Ruptures, ui (barre, feuilles, PIN…)
+components/         Vitrine, Boutique, Suivi, Plat3D, Logo, GardeEquipe (connexion),
+                    Composer (prise de commande), Serveuse (prénom, ventes), Tableau (chiffres), Ticket, Ruptures, ui (barre, feuilles, PIN…)
 lib/config.ts       catégories, sources, codes, réglages d'alarme  ← une seule source de vérité
-lib/3d/             scène three.js : marmite et ingrédients, qualité adaptée à l'appareil
+lib/3d/             scène three.js, aliments et recettes des plats
+lib/plats.ts        quel plat du menu correspond à quel visuel 3D (public/plats)
+lib/appels.ts       appels de la salle (serveuse, addition), sans écriture en base
+lib/stats.ts        périodes et calculs du tableau de bord
 lib/equipe.tsx      session et rôle de l'équipe
 lib/prix.ts         variantes de prix (tailles / formats), totaux
 lib/hooks.ts        temps réel robuste (reconnexion + synchro de secours), menu, anti-veille

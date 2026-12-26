@@ -1,50 +1,52 @@
 'use client'
-// Page d'accueil publique : on ouvre la marmite, puis on regarde dedans plat après plat.
+// Page d'accueil publique : les vrais plats du restaurant arrivent sur la table, l'un après l'autre.
 import '@/app/site.css'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Logo } from './ui'
-import { Marmite, type MarmiteRef } from './Marmite'
+import { Logo, Monogramme } from './Logo'
+import { Plat3D, type PlatRef } from './Plat3D'
 import { RESTAURANT } from '@/lib/menu'
+import { LIVRAISON } from '@/lib/config'
+import { clePlat, sansAccent } from '@/lib/plats'
 import { euro, getVariantes, prixAffiche } from '@/lib/prix'
 import type { MenuItem } from '@/lib/types'
 
+const HERO = 'bar'
 const RECIT = [
-  { cherche: 'Ndolé Royal', titre: 'Le ndolé', texte: 'Des feuilles amères mijotées avec des arachides pilées. Le plat national du Cameroun.' },
-  { cherche: 'Sauce d\'arachide viande', titre: 'La sauce d’arachide', texte: 'Arachides moulues et viande fondante, dans une sauce épaisse qui nappe le riz.' },
-  { cherche: 'Bongo Poisson', titre: 'Le bongo', texte: 'Une sauce noire aux épices grillées, autour d’un beau morceau de poisson.' },
-  { cherche: 'Kondre Viande', titre: 'Le kondré', texte: 'Plantains et viande cuits ensemble, longtemps. Le plat des fêtes de l’Ouest.' },
+  { cherche: 'Ndolé Royal', cle: 'ndole-royal', ton: 'noir', titre: 'Le ndolé royal', texte: 'Feuilles de ndolé et arachides pilées, mijotées ensemble, puis des crevettes entières.' },
+  { cherche: 'Taro Royal', cle: 'taro-royal', ton: 'blanc', titre: 'Le taro sauce jaune', texte: 'Taro pilé, sauce jaune au milieu, viandes et tripes tout autour. Il se mange avec les doigts.' },
+  { cherche: 'Bongo Poisson', cle: 'bongo', ton: 'jaune', titre: 'Le bongo', texte: 'Une sauce noire aux épices grillées, avec de belles darnes de poisson.' },
+  { cherche: 'Poulet DG 1/2 plat', cle: 'poulet-dg', ton: 'noir', titre: 'Le poulet DG', texte: 'Poulet sauté, plantains mûrs, carottes, haricots verts et poivrons.' },
 ]
-const sansAccent = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+const TONS = ['jaune', ...RECIT.map(r => r.ton)]
 const TEL = `tel:${RESTAURANT.tel.replace(/\s/g, '')}`
 const CARTE_MAPS = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Le Bassamba, 41 bis rue Championnet, 75018 Paris')}`
 
 export function Vitrine({ menu }: { menu: MenuItem[] }) {
-  const marmite = useRef<MarmiteRef>(null)
+  const plat = useRef<PlatRef>(null)
   const recit = useRef<HTMLDivElement>(null)
   const [etape, setEtape] = useState(0)
 
   const plats = menu.filter(m => m.categorie === 'plats')
   const trouver = (nom: string) => menu.find(m => sansAccent(m.nom) === sansAccent(nom))
 
-  // Le défilement pilote la caméra
+  // Le défilement choisit le plat et place la caméra
   useEffect(() => {
     let prevu = 0
     const lire = () => {
       prevu = 0
       const r = recit.current
       if (!r) return
-      const h = window.innerHeight, large = window.innerWidth / h > 1, carre = large && window.innerWidth / h < 1.5, tablette = !large && window.innerWidth >= 640
-      const p = Math.min(RECIT.length, Math.max(0, -r.getBoundingClientRect().top / h))
-      const v = Math.min(1, p / 0.8)
-      const mix = (a: number, b: number) => a + (b - a) * v
-      setEtape(-r.getBoundingClientRect().top > (RECIT.length + 0.92) * h ? 5 : Math.round(p))
-      marmite.current?.regler({
-        ouverture: 1, plongee: v, envol: 1 - v, feu: 0.15,
-        plat: p < 0.35 ? -1 : Math.min(RECIT.length - 1, Math.max(0, Math.round(p) - 1)),
-        dx: large ? (carre ? 0.235 : 0.225) : 0,
-        dy: large ? mix(0.06, 0) : mix(tablette ? 0.22 : 0.2, -0.2),
-        recul: large ? mix(carre ? 1.3 : 0.98, carre ? 1.08 : 0.92) : mix(tablette ? 1.16 : 1.0, 0.86),
+      const h = window.innerHeight, l = window.innerWidth, large = l > h, carre = large && l / h < 1.5
+      const haut = -r.getBoundingClientRect().top, p = Math.min(RECIT.length, Math.max(0, haut / h)), n = Math.round(p), v = Math.min(1, p / 0.8)
+      setEtape(haut > (RECIT.length + 0.92) * h ? -1 : n)
+      plat.current?.regler({
+        plat: n ? RECIT[n - 1].cle : HERO,
+        dessus: 0.3 + v * 0.24,
+        dx: large ? (carre ? 0.25 : 0.235) : 0,
+        dy: large ? 0.02 : 0.2 - v * 0.36,
+        recul: large ? (carre ? 1.5 : n ? 1.06 : 1.2) : 0.86,
+        vapeur: n ? 0.75 : 0.45,
       })
     }
     const surDefil = () => { if (!prevu) prevu = requestAnimationFrame(lire) }
@@ -53,31 +55,34 @@ export function Vitrine({ menu }: { menu: MenuItem[] }) {
     window.addEventListener('resize', surDefil)
     return () => { window.removeEventListener('scroll', surDefil); window.removeEventListener('resize', surDefil); cancelAnimationFrame(prevu) }
   }, [])
+  const ton = etape < 0 ? 'blanc' : TONS[etape]
 
   return (
     <div className="site">
-      <header className="s-nav" data-etape={etape}>
-        <Link href="/" className="s-marque" aria-label="Le Bassamba, accueil"><Logo size={40} /><span>Le Bassamba</span></Link>
+      <header className="s-nav" data-ton={ton} data-pose={etape < 0 || undefined}>
+        <Link href="/" className="s-marque" aria-label="Le Bassamba, accueil"><Logo size={46} /><span>Le Bassamba</span></Link>
         <nav aria-label="Navigation principale">
           <a href="#carte" className="s-lien masque-petit">La carte</a>
           <a href="#adresse" className="s-lien masque-petit">Nous trouver</a>
-          <Link href="/commander" className="s-btn s-btn-encre s-btn-petit">Commander</Link>
+          <Link href="/commander" className="s-btn s-btn-principal s-btn-petit">Commander</Link>
         </nav>
       </header>
 
       <main>
-        <div className="s-recit" ref={recit} data-etape={etape}>
-          <div className="s-scene">
-            <Marmite ref={marmite} interactif />
+        <div className="s-recit" ref={recit} data-ton={etape < 0 ? TONS[RECIT.length] : ton}>
+          <div className="s-rail">
+            <div className="s-scene">
+              <Plat3D ref={plat} reglage={{ plat: HERO }} suivants={RECIT.map(r => r.cle).join()} />
+            </div>
           </div>
 
-          <section className="s-panneau s-ouverture">
+          <section className="s-panneau s-ouverture" data-ton="jaune">
             <div className="s-colonne">
-              <h1>La marmite est sur le feu.</h1>
-              <p>Cuisine camerounaise mijotée au 41 bis rue Championnet, Paris 18e.</p>
+              <h1>Bienvenue <br />au Bassamba</h1>
+              <p>Cuisine camerounaise au 41 bis rue Championnet, Paris 18e.</p>
               <div className="s-actions">
-                <Link href="/commander" className="s-btn s-btn-jaune">Commander en ligne</Link>
-                <a href="#carte" className="s-btn s-btn-contour">Voir la carte</a>
+                <Link href="/commander" className="s-btn s-btn-principal">Commander</Link>
+                <a href="#carte" className="s-btn s-btn-contour">Voir les plats</a>
               </div>
             </div>
           </section>
@@ -85,14 +90,14 @@ export function Vitrine({ menu }: { menu: MenuItem[] }) {
           {RECIT.map(r => {
             const m = trouver(r.cherche)
             return (
-              <section key={r.titre} className="s-panneau s-plat">
+              <section key={r.titre} className="s-panneau s-plat" data-ton={r.ton}>
                 <div className="s-colonne">
                   <h2>{r.titre}</h2>
                   <p>{r.texte}</p>
                   {m && (
                     <div className="s-actions">
                       <span className="s-prix">{prixAffiche(m)}</span>
-                      <Link href={`/commander?plat=${m.id}`} className="s-btn s-btn-encre">Je le prends</Link>
+                      <Link href={`/commander?plat=${m.id}`} className="s-btn s-btn-principal">Je le prends</Link>
                     </div>
                   )}
                 </div>
@@ -103,16 +108,18 @@ export function Vitrine({ menu }: { menu: MenuItem[] }) {
 
         <section id="carte" className="s-carte">
           <div className="s-large">
-            <h2>La carte des plats</h2>
+            <h2>Tous nos plats</h2>
             {plats.length === 0 ? (
               <p className="s-carte-vide">La carte ne s’affiche pas pour le moment. Appelez-nous au <a href={TEL}>{RESTAURANT.tel}</a>.</p>
             ) : (
               <ul>
                 {plats.map(m => {
-                  const vs = getVariantes(m)
+                  const vs = getVariantes(m), cle = clePlat(m)
                   return (
                     <li key={m.id}>
                       <Link href={`/commander?plat=${m.id}`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {cle ? <img src={`/plats/${cle}.webp`} alt="" width={720} height={585} loading="lazy" decoding="async" /> : <Monogramme className="sans-photo" />}
                         <span className="nom">{m.nom}</span>
                         <span className="prix">{vs.length > 1 ? `dès ${euro(Math.min(...vs.map(v => v.prix)))}` : euro(vs[0].prix)}</span>
                       </Link>
@@ -121,23 +128,28 @@ export function Vitrine({ menu }: { menu: MenuItem[] }) {
                 })}
               </ul>
             )}
-            <Link href="/commander" className="s-btn s-btn-rouge">Composer ma commande</Link>
+            <Link href="/commander" className="s-btn s-btn-encre">Composer ma commande</Link>
           </div>
         </section>
 
-        <section className="s-retrait">
+        <section className="s-facons">
           <div className="s-large">
-            <h2>Prêt quand vous arrivez</h2>
-            <p>Vous choisissez vos plats et votre heure. La cuisine lance la cuisson pour ce moment-là, et vous réglez sur place.</p>
+            <h2>Où que vous soyez</h2>
+            <dl>
+              <div><dt>À table</dt><dd>Scannez le QR code posé sur votre table. Votre commande part en cuisine et vous suivez sa préparation.</dd></div>
+              <div><dt>À emporter</dt><dd>Choisissez votre heure, la cuisine s’organise pour que ce soit prêt. <Link href="/commander">Commander à emporter</Link></dd></div>
+              <div><dt>Chez vous</dt><dd>Pour être livré, retrouvez-nous sur <a href={LIVRAISON.url} target="_blank" rel="noopener noreferrer">{LIVRAISON.nom}</a>.</dd></div>
+            </dl>
           </div>
         </section>
 
         <section id="adresse" className="s-adresse">
           <div className="s-large">
-            <h2>41 bis, rue Championnet</h2>
-            <div className="s-infos">
+            <Monogramme className="s-mono" />
+            <div>
+              <h2>41 bis, rue Championnet</h2>
               <p>75018 Paris<br />{RESTAURANT.metro}</p>
-              <p><a href={TEL}>{RESTAURANT.tel}</a><br />{RESTAURANT.portable.split(' / ').map((t, i) => <span key={t}>{i > 0 && <br />}<a href={`tel:${t.replace(/\s/g, '')}`}>{t}</a></span>)}</p>
+              <p className="s-tels"><a href={TEL}>{RESTAURANT.tel}</a>{RESTAURANT.portable.split(' / ').map(t => <a key={t} href={`tel:${t.replace(/\s/g, '')}`}>{t}</a>)}</p>
               <a className="s-btn s-btn-encre" href={CARTE_MAPS} target="_blank" rel="noopener noreferrer">Ouvrir l’itinéraire</a>
             </div>
           </div>

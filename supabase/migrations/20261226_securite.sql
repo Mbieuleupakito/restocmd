@@ -143,23 +143,32 @@ declare
   v_heure text := coalesce(p->>'heure','');
   v_type  text := case when p->>'type' = 'à emporter' then 'à emporter' else 'sur place' end;
   v_note  text := left(btrim(regexp_replace(translate(coalesce(p->>'note',''), '<>', '  '), '\s+', ' ', 'g')), 200);
+  -- Commande depuis le QR code d'une table : pas de téléphone ni d'heure, la commande part tout de suite
+  v_qr    boolean := p ? 'table';
+  v_table text := btrim(coalesce(p->>'table',''));
   v_chiffres text := regexp_replace(v_tel, '\D', '', 'g');
   v_items jsonb := p->'items';
   it jsonb; m jsonb; vs jsonb; v jsonb; q int; cid int; cnom text; supp numeric; pu numeric; total numeric := 0;
   lignes jsonb := '[]'; v_id bigint; v_jeton uuid; demi numeric; entier numeric; cat text;
 begin
-  if length(v_nom) < 2 then return jsonb_build_object('ok', false, 'message', 'Merci d’indiquer votre nom.'); end if;
-  if v_tel !~ '^\+?\d[\d .-]{7,17}\d$' then return jsonb_build_object('ok', false, 'message', 'Numéro de téléphone invalide.'); end if;
-  if v_heure !~ '^([01]\d|2[0-3]):[0-5]\d$' then return jsonb_build_object('ok', false, 'message', 'Heure d’arrivée invalide.'); end if;
+  if v_qr then
+    if v_table !~ '^[[:alnum:] ]{1,20}$' then return jsonb_build_object('ok', false, 'message', 'Table inconnue.'); end if;
+  elsif length(v_nom) < 2 then return jsonb_build_object('ok', false, 'message', 'Merci d’indiquer votre nom.');
+  elsif v_tel !~ '^\+?\d[\d .-]{7,17}\d$' then return jsonb_build_object('ok', false, 'message', 'Numéro de téléphone invalide.');
+  elsif v_heure !~ '^([01]\d|2[0-3]):[0-5]\d$' then return jsonb_build_object('ok', false, 'message', 'Heure d’arrivée invalide.'); end if;
   if v_items is null or jsonb_typeof(v_items) <> 'array' or jsonb_array_length(v_items) not between 1 and 40 then
     return jsonb_build_object('ok', false, 'message', 'Panier vide.');
   end if;
 
   -- Une seule création à la fois : les plafonds ci-dessous ne peuvent pas être contournés en parallèle
   perform pg_advisory_xact_lock(718018);
-  if (select count(*) from public.commandes where source = 'En ligne' and heure_creation > now() - interval '15 minutes'
+  if v_qr and ((select count(*) from public.commandes where source = 'En ligne' and table_ref = v_table and heure_creation > now() - interval '15 minutes') >= 6
+     or (select count(*) from public.commandes where source = 'En ligne' and table_ref !~ '—' and heure_creation > now() - interval '15 minutes') >= 40) then
+    return jsonb_build_object('ok', false, 'message', 'Trop de commandes en peu de temps. Faites signe à la serveuse.', 'code', 429);
+  end if;
+  if not v_qr and ((select count(*) from public.commandes where source = 'En ligne' and heure_creation > now() - interval '15 minutes'
         and right(regexp_replace(table_ref, '^.*\(|\D', '', 'g'), 9) = right(v_chiffres, 9)) >= 3
-     or (select count(*) from public.commandes where source = 'En ligne' and heure_creation > now() - interval '15 minutes') >= 25 then
+     or (select count(*) from public.commandes where source = 'En ligne' and table_ref ~ '—' and heure_creation > now() - interval '15 minutes') >= 25) then
     return jsonb_build_object('ok', false, 'message', 'Trop de commandes en peu de temps. Merci d’appeler le restaurant.', 'code', 429);
   end if;
 
@@ -212,8 +221,9 @@ begin
   end loop;
 
   insert into public.commandes (source, table_ref, statut, montant_total, notes)
-  values ('En ligne', v_type || ' — ' || v_heure || ' — ' || v_nom || ' (' || v_tel || ')', 'nouvelle', total,
-          'Commande en ligne · Arrivée prévue : ' || v_heure || ' · ' || v_type || case when v_note <> '' then ' · ' || v_note else '' end)
+  values ('En ligne', case when v_qr then v_table else v_type || ' — ' || v_heure || ' — ' || v_nom || ' (' || v_tel || ')' end, 'nouvelle', total,
+          case when v_qr then 'QR code, ' || case when v_table ~ '^\d+$' then 'Table ' else '' end || v_table || case when v_nom <> '' then ' · ' || v_nom else '' end
+          else 'Commande en ligne · Arrivée prévue : ' || v_heure || ' · ' || v_type end || case when v_note <> '' then ' · ' || v_note else '' end)
   returning id, jeton_suivi into v_id, v_jeton;
 
   insert into public.lignes_commande (commande_id, plat_id, nom_plat, complement_id, complement_nom, quantite, prix_unitaire, remarque, sous_total, destination)

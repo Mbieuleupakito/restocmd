@@ -35,7 +35,7 @@ export const sourceClass = (s: string) =>
 export const sourceLabel = (s: string) => (s === 'Présentiel' ? 'Sur place' : s)
 
 export const STATUTS: Record<Statut, { label: string; cls: string }> = {
-  nouvelle:       { label: 'Nouvelle',      cls: 'st-nouvelle' },
+  nouvelle:       { label: 'Nouvelle',      cls: 'st-recue' },
   en_preparation: { label: 'En cuisine',    cls: 'st-prep' },
   prete:          { label: 'Prête',         cls: 'st-prete' },
   servie:         { label: 'Servie',        cls: 'st-servie' },
@@ -43,7 +43,12 @@ export const STATUTS: Record<Statut, { label: string; cls: string }> = {
 }
 
 /** Codes d'accès (simple barrière, pas une vraie sécurité — voir README). */
-export const CODES = { admin: '1234', patron: '0000' }
+export const CODES = { admin: '1234', patron: '0000', tablette: '2580' }
+
+/** Adresse du site, imprimée dans les QR codes des tables. */
+export const SITE_URL = 'https://restocmd.vercel.app'
+/** Livraison à domicile : assurée par les plateformes. */
+export const LIVRAISON = { nom: 'Uber Eats', url: 'https://www.ubereats.com/fr/store/le-bassamba/U2xfkLwESiK49Xnf1oPmlg' }
 
 /** Alarme cuisine : répétition et arrêt automatique. */
 export const ALARME = {
@@ -57,5 +62,5 @@ export const AVANCE_PREPARATION_MIN = 25
 /** Chronomètre cuisine (minutes). */
 export const SEUILS_ATTENTE = { attention: 10, urgent: 20 }
 
-/** Tables proposées en accès rapide à l'accueil. */
+/** Tables de la salle : plan de l'accueil, QR codes, commande à table. */
 export const TABLES_RAPIDES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Bar', 'Terrasse']

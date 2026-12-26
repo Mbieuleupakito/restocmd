@@ -23,7 +23,7 @@ export default function PatronPage() {
   }
   return (
     <div className="app">
-      <TopBar role="Patron" roleClass="role-patron">
+      <TopBar role="Patron">
         <button className="icon-btn" onClick={sortir} aria-label="Verrouiller"><Lock size={20} /><span className="hide-sm">Verrouiller</span></button>
       </TopBar>
       <Tableau avecDirect />

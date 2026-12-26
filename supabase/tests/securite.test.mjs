@@ -49,9 +49,14 @@ await comme('anon', null, async () => {
   test('2e et 3e', (await cmd({})).ok && (await cmd({ tel: '+33612345678' })).ok)
   test('4e même téléphone refusée', (await cmd({ tel: '0612345678' })).code === 429)
   test('autre client accepté', (await cmd({ tel: '0700000000' })).ok)
+  const qr = o => cmd({ table: '4', nom: '', tel: '', heure: '', note: 'sans oignon', ...o })
+  test('QR de table accepté sans nom ni téléphone', (await qr({})).ok)
+  test('QR table piégée refusée', !(await qr({ table: 'x — 19:00 — y' })).ok && !(await qr({ table: '' })).ok && !(await qr({ table: "4'; drop" })).ok)
+  for (let i = 0; i < 5; i++) await qr({})
+  test('7e commande de la même table refusée', (await qr({})).code === 429); test('autre table acceptée', (await qr({ table: 'Terrasse', nom: 'Léa' })).ok)
   for (let i = 0; i < 30; i++) await cmd({ tel: `07${String(10000000 + i)}` })
 })
-test('plafond global 25', (await n("select 1 from commandes where source='En ligne'")) === 25)
+test('plafond à distance 25, tables à part', (await n("select 1 from commandes where source='En ligne' and table_ref ~ '—'")) === 25)
 const id1 = (await db.query("select min(id) i from commandes where source='En ligne'")).rows[0].i
 const l = (await db.query('select * from lignes_commande where commande_id=$1 order by id', [id1])).rows
 test('lignes', l.length === 2 && l[0].complement_nom.startsWith('Complément simple') && l[1].nom_plat === 'Porc Tapé (demi-plat)')

@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { SUPABASE_URL } from '@/lib/supabase'
 
 const hote = new URL(SUPABASE_URL).host
-const PRIVE = /^\/(equipe|accueil|cuisine|patron|historique|admin|api)(\/|$)/
+const PRIVE = /^\/(equipe|accueil|cuisine|patron|historique|tables|admin|api)(\/|$)/
 
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')

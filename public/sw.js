@@ -2,7 +2,7 @@
 // - Pages : réseau d'abord (données toujours fraîches), copie de secours si coupure.
 // - Fichiers statiques Next (/_next/static) : cache d'abord (ils sont versionnés).
 // - API et Supabase : jamais mis en cache.
-const CACHE = 'restocmd-v3'
+const CACHE = 'restocmd-v4'
 const PAGES = ['/', '/equipe', '/accueil', '/cuisine', '/patron', '/historique', '/commander']
 
 self.addEventListener('install', e => {

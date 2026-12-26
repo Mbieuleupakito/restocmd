@@ -2,30 +2,34 @@
 // Prise de commande rapide, pensée pour une tablette tenue d'une main.
 // Portrait : carte plein écran + panier repliable en bas. Paysage : carte à gauche, panier à droite.
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronDown, ChevronUp, CupSoda, MessageSquare, Pencil, Search, Send, ShoppingBasket, Soup, Star, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, CupSoda, MessageSquare, Pencil, Search, Send, ShoppingBasket, Soup, Star, Tablet, Trash2, X } from 'lucide-react'
 import { IconeCategorie, IconeSource } from '@/components/icones'
 import { Sheet } from './ui'
 import { CATEGORIES, SOURCES_SALLE, TABLES_RAPIDES, destinationDe } from '@/lib/config'
 import { COMPLEMENTS } from '@/lib/menu'
 import { aVariantes, ajouterOuFusionner, avecQuantite, euro, getVariantes, nomAvecVariante, prixAffiche, totalLignes } from '@/lib/prix'
 import { creerCommande, modifierCommande } from '@/lib/actions'
-import { numero } from '@/lib/commandes'
+import { ecrireNotes, lireNotes, nomTable, numero, tableConnue } from '@/lib/commandes'
 import type { Commande, Destination, Ligne, MenuItem, Source, Variante } from '@/lib/types'
 
 const REMARQUES_RAPIDES = ['Sans piment', 'Bien pimenté', 'Piment à part', 'Bien cuit', 'Sans sauce', 'À emporter']
 
 type Onglet = 'top' | 'libre' | string
 
-export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
+export function Composer({ menu, populaires, edition, tableInitiale = '', serveuse = '', onDonner, onClose, onEnvoye }: {
   menu: MenuItem[]
   populaires: number[]
   edition: Commande | null
+  tableInitiale?: string
+  serveuse?: string
+  onDonner?: () => void
   onClose: () => void
   onEnvoye: (msg: string) => void
 }) {
   const [source, setSource] = useState<Source>(edition?.source && edition.source !== 'En ligne' ? edition.source : edition?.source ?? 'Présentiel')
-  const [table, setTable] = useState(edition?.table_ref ?? '')
-  const [notes, setNotes] = useState(edition?.notes ?? '')
+  const [table, setTable] = useState(edition?.table_ref ?? tableInitiale)
+  const init = lireNotes(edition?.notes)
+  const [notes, setNotes] = useState(init.texte)
   const [panier, setPanier] = useState<Ligne[]>(edition ? edition.lignes.map(l => ({ ...l, remarque: l.remarque || '' })) : [])
   const [onglet, setOnglet] = useState<Onglet>(populaires.length ? 'top' : 'plats')
   const [q, setQ] = useState('')
@@ -35,6 +39,7 @@ export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
   const [erreur, setErreur] = useState('')
   const [remarqueIdx, setRemarqueIdx] = useState<number | null>(null)
 
+  const enLigne = edition?.source === 'En ligne'
   const total = totalLignes(panier)
   const nbArticles = panier.reduce((s, l) => s + l.quantite, 0)
 
@@ -75,18 +80,19 @@ export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
   const envoyer = async () => {
     if (!panier.length || envoi) return
     setEnvoi(true); setErreur('')
+    const table_ref = tableConnue(table) ?? table
     try {
       if (edition) {
-        await modifierCommande(edition.id, { source, table_ref: table, notes, lignes: panier })
+        await modifierCommande(edition.id, { source, table_ref, notes: ecrireNotes(init.serveuse, notes), lignes: panier })
         onEnvoye(`Commande ${numero(edition.id)} modifiée`)
       } else {
-        const id = await creerCommande({ source, table_ref: table, notes, lignes: panier })
+        const id = await creerCommande({ source, table_ref, notes: ecrireNotes(source === 'Présentiel' || source === 'À emporter' ? serveuse : '', notes), lignes: panier })
         const plats = panier.some(l => l.destination === 'cuisine')
         onEnvoye(`Commande ${numero(id)} envoyée ${plats ? 'en cuisine' : '(boissons)'}`)
       }
       onClose()
     } catch (e) {
-      setErreur(navigator.onLine ? `Échec de l’envoi : ${(e as Error)?.message || 'erreur'}` : 'Pas de connexion Internet — réessayez.')
+      setErreur(navigator.onLine ? `Échec de l’envoi : ${(e as Error)?.message || 'erreur'}` : 'Pas de connexion Internet. Réessayez.')
     } finally { setEnvoi(false) }
   }
 
@@ -94,13 +100,14 @@ export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
     <div className="composer" role="dialog" aria-label={edition ? 'Modifier la commande' : 'Nouvelle commande'}>
       <div className="composer-head">
         <button className="icon-btn" onClick={fermer} aria-label="Fermer"><X size={24} /></button>
-        <div className="d grow" style={{ fontSize: '1.7rem' }}>{edition ? `Modifier ${numero(edition.id)}` : 'Nouvelle commande'}</div>
+        <div className="d grow" style={{ fontFamily: 'var(--font-e)', fontWeight: 400, fontSize: '1.35rem' }}>{edition ? `Modifier ${numero(edition.id)}` : tableInitiale ? nomTable(tableInitiale) : 'Nouvelle commande'}</div>
+        {onDonner && <button className="btn btn-dark" onClick={onDonner}><Tablet size={19} /> Donner au client</button>}
       </div>
 
       <div className="composer-grid">
         {/* ------- CARTE ------- */}
         <section className="carte-zone">
-          <div className="seg" role="radiogroup" aria-label="Type de commande">
+          {!tableInitiale && !(edition && enLigne) && <><div className="seg" role="radiogroup" aria-label="Type de commande">
             {SOURCES_SALLE.map(s => (
               <button key={s.id} className={source === s.id ? 'on' : ''} onClick={() => setSource(s.id)} role="radio" aria-checked={source === s.id}>
                 <IconeSource id={s.id} /><span className="ellipsis">{s.label}</span>
@@ -123,7 +130,7 @@ export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
                 ))}
               </div>
             )}
-          </div>
+          </div></>}
 
           <div className="search">
             <Search className="ico" size={20} />
@@ -134,7 +141,7 @@ export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
           {!q && (
             <div className="chips" role="tablist">
               {populaires.length > 0 && (
-                <button className={`chip ${onglet === 'top' ? 'on-gold' : ''}`} onClick={() => setOnglet('top')}><Star size={16} /> Les + vendus</button>
+                <button className={`chip ${onglet === 'top' ? 'on' : ''}`} onClick={() => setOnglet('top')}><Star size={16} /> Les + vendus</button>
               )}
               {CATEGORIES.map(c => {
                 const n = menu.filter(m => m.categorie === c.id).length
@@ -161,7 +168,7 @@ export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
                   <span className="tn">{m.nom}</span>
                   <span className="row between" style={{ alignItems: 'flex-end' }}>
                     <span className="tp">{prixAffiche(m)}</span>
-                    {(aVariantes(m) || m.complement) && <span className="faint" style={{ fontSize: '.72rem', fontWeight: 700 }}>choix ›</span>}
+                    {(aVariantes(m) || m.complement) && <span className="faint" style={{ fontSize: '.72rem', fontWeight: 700 }}>au choix</span>}
                   </span>
                 </button>
               ))}
@@ -181,12 +188,12 @@ export function Composer({ menu, populaires, edition, onClose, onEnvoye }: {
             ) : (
               panier.map((l, i) => (
                 <div key={i} className="col" style={{ gap: 6 }}>
-                  <div className="cart-line" style={{ borderLeft: `4px solid ${l.destination === 'cuisine' ? 'var(--red)' : 'var(--blue)'}` }}>
+                  <div className="cart-line">
                     <div className="info">
                       <div className="nm">{l.nom_plat}</div>
                       <div className="meta">
                         {l.complement_nom && <span className="gold">+ {l.complement_nom}, </span>}
-                        {euro(l.prix_unitaire)} {l.destination === 'cuisine' ? '· cuisine' : '· bar'}
+                        {euro(l.prix_unitaire)} {l.destination === 'cuisine' ? 'en cuisine' : 'au bar'}
                       </div>
                       {l.remarque && <div className="red" style={{ fontSize: '.85rem', fontWeight: 700 }}>{l.remarque}</div>}
                     </div>
