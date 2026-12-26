@@ -34,7 +34,7 @@ export function Vitrine({ menu }: { menu: MenuItem[] }) {
       prevu = 0
       const r = recit.current
       if (!r) return
-      const h = window.innerHeight, large = window.innerWidth / h > 1, tablette = !large && window.innerWidth >= 640
+      const h = window.innerHeight, large = window.innerWidth / h > 1, carre = large && window.innerWidth / h < 1.5, tablette = !large && window.innerWidth >= 640
       const p = Math.min(RECIT.length, Math.max(0, -r.getBoundingClientRect().top / h))
       const v = Math.min(1, p / 0.8)
       const mix = (a: number, b: number) => a + (b - a) * v
@@ -42,9 +42,9 @@ export function Vitrine({ menu }: { menu: MenuItem[] }) {
       marmite.current?.regler({
         ouverture: 1, plongee: v, envol: 1 - v, feu: 0.15,
         plat: p < 0.35 ? -1 : Math.min(RECIT.length - 1, Math.max(0, Math.round(p) - 1)),
-        dx: large ? 0.225 : 0,
+        dx: large ? (carre ? 0.235 : 0.225) : 0,
         dy: large ? mix(0.06, 0) : mix(tablette ? 0.22 : 0.2, -0.2),
-        recul: large ? mix(0.98, 0.92) : mix(tablette ? 1.16 : 1.0, 0.86),
+        recul: large ? mix(carre ? 1.3 : 0.98, carre ? 1.08 : 0.92) : mix(tablette ? 1.16 : 1.0, 0.86),
       })
     }
     const surDefil = () => { if (!prevu) prevu = requestAnimationFrame(lire) }

@@ -71,6 +71,7 @@
   .s-scene img { left: 0; width: 100%; padding: 46vh 6vw 0; }
 }
 @media (max-aspect-ratio: 1/1) and (min-width: 640px) { .s-ouverture h1 { font-size: 4.4rem; } }
+@media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) { .s-ouverture h1 { font-size: clamp(2.4rem, 5.4vw, 5.4rem); } }
 @media (max-width: 720px) { .masque-petit { display: none; } }
 @media (max-height: 520px) and (orientation: landscape) {
   .s-ouverture h1 { font-size: 2.5rem; } .s-plat h2 { font-size: 2.3rem; }
