@@ -70,7 +70,7 @@
   .s-ouverture p, .s-plat p { margin-top: 14px; }
   .s-panneau .s-actions { margin-top: 20px; }
   .s-scene img { left: 50%; top: 31svh; width: min(94vw, 60svh); height: min(46svh, 80vw); }
-  .s-scene img:first-child { top: 74svh; }
+  .s-scene img:first-child { --h: min(100svh - 284px - 2.15 * clamp(2.4rem, min(12.6vw, 9.5vh), 5.6rem), 80vw); height: var(--h); top: calc(100svh - var(--h) / 2 - 12px - var(--safe-b)); }
 }
 @media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) { .s-ouverture h1 { font-size: clamp(2.3rem, 5vw, 4.6rem); } .s-plat h2 { font-size: clamp(2.2rem, 4.6vw, 4.4rem); } .s-colonne > * { max-width: 44vw; } }
 @media (max-width: 720px) { .masque-petit { display: none; } }
