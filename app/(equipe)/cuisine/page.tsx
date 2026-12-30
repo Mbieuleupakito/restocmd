@@ -1,11 +1,13 @@
 'use client'
 // Cuisine : un ticket par commande, le plus ancien d'abord. Jaune = à lancer, noir = en cours, vert = c'est prêt.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BellOff, BellRing, Check, ChefHat, Flame, History, PackageX, Undo2 } from 'lucide-react'
+import { BellOff, BellRing, Check, ChefHat, Flame, History, PackageX, ShoppingBasket, Undo2 } from 'lucide-react'
 import { BoutonPleinEcran, GateService, Sheet, TopBar, Vide } from '@/components/ui'
 import { Ruptures } from '@/components/Ruptures'
-import { useAntiVeille, useCommandes, useMaintenant } from '@/lib/hooks'
+import { FeuilleCourses } from '@/components/Courses'
+import { useAntiVeille, useCommandes, useMaintenant, useMenu } from '@/lib/hooks'
 import { changerStatut } from '@/lib/actions'
+import { useCourses } from '@/lib/courses'
 import { ALARME, SEUILS_ATTENTE } from '@/lib/config'
 import { debutJour, duree, estQr, heureCourte, infosEnLigne, libelleTable, minutesDepuis, noteUtile, numero, origine } from '@/lib/commandes'
 import { arreterVibration, sonAlarme, sonBips, sonPret } from '@/lib/sons'
@@ -25,7 +27,7 @@ export default function CuisinePage() {
   const [flash, setFlash] = useState<number[]>([])
   const [modifiees, setModifiees] = useState<number[]>([])
   const [faites, setFaites] = useState<string[]>([])
-  const [panneau, setPanneau] = useState<'ruptures' | 'envoyees' | null>(null)
+  const [panneau, setPanneau] = useState<'ruptures' | 'courses' | 'envoyees' | null>(null)
   const [annuler, setAnnuler] = useState<{ id: number; nom: string } | null>(null)
   const [retirees, setRetirees] = useState<string[]>([])
   const [echec, setEchec] = useState(false)
@@ -36,6 +38,9 @@ export default function CuisinePage() {
   const annulerTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useAntiVeille(demarre)
+  const { menu, recharger } = useMenu()
+  const courses = useCourses()
+  const nbRuptures = menu.filter(m => m.categorie === 'plats' && !m.disponible).length
 
   // Mémoire de l'écran (survit à un rechargement de page)
   useEffect(() => { connues.current = new Set(lire<number>(CLE_CONNUES)); setFaites(lire<string>(CLE_FAITES)) }, [])
@@ -163,7 +168,6 @@ export default function CuisinePage() {
         </div>
         {alarme && <button className="btn btn-encre btn-sm" onClick={stopAlarme}><BellOff size={18} /> Couper</button>}
         <button className="icon-btn" onClick={() => setPanneau('envoyees')} aria-label="Commandes envoyées"><History size={22} /></button>
-        <button className="icon-btn" onClick={() => setPanneau('ruptures')} aria-label="Plats épuisés"><PackageX size={22} /></button>
         <BoutonPleinEcran />
         <span className="k-heure hide-sm">{heureCourte(new Date(now))}</span>
       </TopBar>
@@ -203,7 +207,13 @@ export default function CuisinePage() {
           )}
       </main>
 
-      {panneau === 'ruptures' && <Ruptures onClose={() => setPanneau(null)} categories={['plats']} />}
+      <nav className="k-bas" aria-label="Stock">
+        <button onClick={() => setPanneau('ruptures')}><PackageX size={24} /> <span>Rupture de stock</span>{nbRuptures > 0 && <b className="rouge">{nbRuptures}</b>}</button>
+        <button onClick={() => setPanneau('courses')}><ShoppingBasket size={24} /> <span>Liste des courses</span>{courses.aAcheter.length > 0 && <b>{courses.aAcheter.length}</b>}</button>
+      </nav>
+
+      {panneau === 'courses' && <FeuilleCourses liste={courses} onClose={() => setPanneau(null)} />}
+      {panneau === 'ruptures' && <Ruptures onClose={() => { setPanneau(null); recharger() }} categories={['plats']} />}
       {panneau === 'envoyees' && <Envoyees onClose={() => setPanneau(null)} onRemettre={remettre} />}
     </div>
   )

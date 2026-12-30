@@ -31,7 +31,7 @@ export default function AdminPage() {
 }
 
 function Admin({ onSortir }: { onSortir: () => void }) {
-  const { menu, setMenu, recharger, charge } = useMenu(true)
+  const { menu, setMenu, recharger, charge } = useMenu()
   const toast = useToast()
   const [cat, setCat] = useState<string>('tous')
   const [q, setQ] = useState('')
@@ -133,7 +133,7 @@ function Admin({ onSortir }: { onSortir: () => void }) {
                     </div>
                   </div>
                   <button className={`tag ${m.disponible ? 'st-prete' : 'st-nouvelle'}`} style={{ minHeight: 36, padding: '0 12px' }} onClick={() => toggle(m)}>
-                    {m.disponible ? 'Disponible' : 'Épuisé'}
+                    {m.disponible ? 'Disponible' : 'En rupture'}
                   </button>
                   <button className="icon-btn" onClick={() => ouvrir(m)} aria-label="Modifier"><Pencil size={18} /></button>
                   <button className="icon-btn" onClick={() => supprimer(m)} aria-label="Supprimer"><Trash2 size={18} /></button>

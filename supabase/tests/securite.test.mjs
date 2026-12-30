@@ -22,20 +22,38 @@ insert into commandes(table_ref) values ('Table 4'); insert into lignes_commande
 `)
 const sql = lire('20261226_securite.sql')
 const mails = s => s.replace('ADRESSE-DU-PATRON', 'P@x.fr').replace('ADRESSE-DE-ACCUEIL', 'a@x.fr').replace('ADRESSE-DE-CUISINE', 'c@x.fr')
+const uid = async e => (await db.query('select id from auth.users where email=$1', [e])).rows[0].id
+const comme = async (role, mail, f) => { await db.exec(`set jwt.sub='${mail ? await uid(mail) : ''}'; set role ${role}`); try { return await f() } finally { await db.exec('reset role') } }
+const n = async q => (await db.query(q)).rows.length
+const interdit = async q => { try { const r = await db.query(q); return (r.affectedRows ?? 0) === 0 && r.rows.length === 0 } catch { return true } }
+const courses = lire('20261230_courses.sql')
+const etatCourses = async quand => {
+  for (const [qui, role, mail] of [['anonyme', 'anon', null], ['inscrit inconnu', 'authenticated', 'intrus@x.fr']]) await comme(role, mail, async () => {
+    for (const q of ['select * from courses', "insert into courses(nom) values ('Piège') returning id", 'update courses set achete=true returning id', 'delete from courses returning id']) test(`${quand} : ${qui} bloqué : ${q}`, await interdit(q))
+  })
+  for (const mail of ['c@x.fr', 'a@x.fr', 'p@x.fr']) await comme('authenticated', mail, async () => {
+    const id = (await db.query("insert into courses(nom,quantite) values ('Tomates','5 kg') returning id")).rows[0].id
+    test(`${quand} : ${mail} note, lit, coche et retire`, (await n('select * from courses')) > 0 && (await db.query('update courses set achete=true, achete_le=now() where id=$1 returning id', [id])).rows.length === 1 && (await db.query('delete from courses where id=$1 returning id', [id])).rows.length === 1)
+  })
+}
+// Courses avant verrouillage : rejouable, ouvertes comme le reste, tailles limitées
+await db.exec(courses); await db.exec(courses)
+await db.exec('set role anon')
+test('courses avant verrouillage', (await db.query("insert into courses(nom) values ('Riz') returning id")).rows.length === 1)
+test('courses : nom vide ou trop long refusé', await interdit("insert into courses(nom) values ('  ') returning id") && await interdit("insert into courses(nom) values (repeat('x',81)) returning id") && await interdit("insert into courses(nom,quantite) values ('Riz',repeat('x',41)) returning id"))
+await db.exec('reset role')
 // 1. Sans compte : refus, rien ne change
 let refus = false; try { await db.exec(mails(sql)) } catch { refus = true; await db.exec('rollback') }
 test('refuse sans comptes', refus && (await db.query("select relrowsecurity r from pg_class where relname='commandes'")).rows[0].r === false)
 await db.exec("insert into auth.users(email) values ('p@x.fr'),('a@x.fr'),('c@x.fr'),('intrus@x.fr')")
 await db.exec(mails(sql)); await db.exec(mails(sql)) // rejouable
-const uid = async e => (await db.query('select id from auth.users where email=$1', [e])).rows[0].id
-const comme = async (role, mail, f) => { await db.exec(`set jwt.sub='${mail ? await uid(mail) : ''}'; set role ${role}`); try { return await f() } finally { await db.exec('reset role') } }
-const n = async q => (await db.query(q)).rows.length
-const interdit = async q => { try { const r = await db.query(q); return (r.affectedRows ?? 0) === 0 && r.rows.length === 0 } catch { return true } }
 for (const [qui, role, mail] of [['anonyme', 'anon', null], ['inscrit inconnu', 'authenticated', 'intrus@x.fr']]) await comme(role, mail, async () => {
   for (const q of ['select * from commandes', 'select * from lignes_commande', 'select * from historique_journalier', 'select * from menu_custom', 'select * from equipe', "update commandes set statut='servie' returning id", 'delete from commandes returning id', 'delete from menu returning id', 'update menu set prix_entier=1 returning id', "insert into commandes(source) values ('En ligne') returning id", "insert into equipe select id,'patron' from auth.users returning role", 'update menu set disponible=false returning id'])
     test(`${qui} bloqué : ${q}`, await interdit(q))
   test(`${qui} lit le menu`, (await n('select * from menu')) === 4)
 })
+await etatCourses('verrouillée'); await db.exec(courses); await etatCourses('courses rejouées après')
+await db.exec('drop table courses'); await db.exec(courses); await etatCourses('courses créées après')
 const cmd = async o => (await db.query('select commander_en_ligne($1::jsonb) r', [JSON.stringify({ nom: 'Marie — <b>', tel: '06 12 34 56 78', heure: '19:30', type: 'à emporter', items: [{ plat_id: 1, complement_id: 10, quantite: 2 }, { plat_id: 2, variante: 'Demi-plat', quantite: 1 }], ...o })])).rows[0].r
 await comme('anon', null, async () => {
   const r = await cmd({ total: 1 }); test('commande acceptée, prix de la base (2×28 + 7 = 63)', r.ok && Number(r.total) === 63)
@@ -67,6 +85,7 @@ await comme('authenticated', 'c@x.fr', async () => {
   test('cuisine change un état', (await db.query("update commandes set statut='prete', heure_modif=now() where id=1 returning id")).rows.length === 1)
   test('cuisine ne change pas un montant', await interdit('update commandes set montant_total=1 where id=1 returning id'))
   test('cuisine ne supprime pas', await interdit('delete from commandes where id=1 returning id'))
+  test('cuisine remet en vente', (await db.query('update menu set disponible=true where id=4 returning id')).rows.length === 1)
   test('cuisine signale une rupture', (await db.query('update menu set disponible=false where id=4 returning id')).rows.length === 1)
   test('cuisine ne change pas un prix', await interdit('update menu set prix_entier=1 where id=1 returning id'))
   test('cuisine ne devient pas patron', await interdit("update equipe set role='patron' returning role"))
@@ -81,6 +100,7 @@ await comme('authenticated', 'p@x.fr', async () => {
   test('patron change un prix', (await db.query('update menu set prix_entier=26 where id=1 returning id')).rows.length === 1)
   test('patron ajoute un plat', (await db.query("insert into menu(nom,categorie) values ('Test','plats') returning id")).rows.length === 1)
 })
+test('rupture refusée à la commande en ligne', await comme('anon', null, async () => !(await cmd({ tel: '0799999999', items: [{ plat_id: 4, variante: 'Plat entier', quantite: 1 }] })).ok))
 await db.exec(lire('20261226_securite_retour.sql'))
 await comme('anon', null, async () => test('retour arrière', (await n('select * from commandes')) > 0))
 console.log(`${ok} vérifications réussies, ${ko} échec(s)`); process.exit(ko ? 1 : 0)

@@ -74,7 +74,7 @@ export async function POST(req: Request) {
   const lignes = []
   for (const it of b.items) {
     const m = (menu as MenuItem[] | null)?.find(x => x.id === Number(it.plat_id))
-    if (!m) return err('Un article n’est plus disponible. Merci de rafraîchir la page.', 409)
+    if (!m) return err('Un article vient de passer en rupture de stock. Retirez-le de votre commande.', 409)
     const q = Math.round(Number(it.quantite))
     if (!(q >= 1 && q <= 20)) return err('Quantité invalide.')
     const vs = getVariantes({ ...m, prix_entier: Number(m.prix_entier), prix_demi: m.prix_demi == null ? null : Number(m.prix_demi) })

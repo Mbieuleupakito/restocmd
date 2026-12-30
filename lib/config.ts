@@ -62,5 +62,8 @@ export const AVANCE_PREPARATION_MIN = 25
 /** Chronomètre cuisine (minutes). */
 export const SEUILS_ATTENTE = { attention: 10, urgent: 20 }
 
+/** Liste des courses : produits à noter d'un seul geste. */
+export const PRODUITS_COURANTS = ['Tomates', 'Oignons', 'Piment', 'Plantain', 'Riz', 'Huile', 'Poisson', 'Viande', 'Poulet', 'Porc', 'Crevettes', 'Arachides', 'Ndolé', 'Bobolo', 'Attiéké', 'Gaz']
+
 /** Tables de la salle : plan de l'accueil, QR codes, commande à table. */
 export const TABLES_RAPIDES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Bar', 'Terrasse']

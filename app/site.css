@@ -55,7 +55,12 @@
 .plat3d.pret canvas { opacity: 1; }
 .plat3d img { object-fit: contain; transition: opacity .4s ease; }
 .plat3d.pret img { opacity: 0; }
-.s-scene img { left: 46%; width: 54%; padding: 0 2vw 0 0; }
+.s-scene img { --d: 0; position: absolute; top: 50%; left: 73%; width: min(46vw, 92svh, 900px); height: min(74svh, 46vw); object-fit: contain; filter: drop-shadow(0 26px 30px rgba(0,0,0,.3)); transform: translate(calc(-50% + var(--d) * 42vw), -48%) rotate(calc(var(--d) * 26deg)); will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .s-scene img { transform: translate(-50%, -48%); } }
+.assiette { width: 100%; height: 100%; display: grid; place-items: center; overflow: clip; } .assiette img { width: 100%; height: 100%; object-fit: contain; padding: 8px; filter: drop-shadow(0 12px 14px rgba(0,0,0,.24)); } .assiette.pleine img { object-fit: cover; padding: 0; filter: none; }
+.s-table img { display: block; width: 100%; height: clamp(280px, 62vh, 760px); object-fit: cover; }
+.s-rupture { justify-self: start; padding: 5px 11px; border-radius: 8px; background: var(--encre); color: var(--clair); font-weight: 700; font-size: .9375rem; } .s-panneau[data-ton="noir"] .s-rupture { background: var(--clair); color: var(--encre); }
+.s-carte .epuise { display: grid; gap: 2px; } .s-carte .epuise img { filter: grayscale(1); opacity: .5; } .s-carte .epuise .nom { opacity: .65; }
 
 @media (max-aspect-ratio: 1/1) {
   .s-panneau { align-items: flex-end; padding-bottom: calc(44px + var(--safe-b)); }
@@ -64,7 +69,8 @@
   .s-plat h2 { font-size: clamp(2.1rem, min(10.4vw, 8vh), 4.6rem); }
   .s-ouverture p, .s-plat p { margin-top: 14px; }
   .s-panneau .s-actions { margin-top: 20px; }
-  .s-scene img { left: 0; width: 100%; padding: 44vh 0 0; }
+  .s-scene img { left: 50%; top: 31svh; width: min(94vw, 60svh); height: min(46svh, 80vw); }
+  .s-scene img:first-child { top: 74svh; }
 }
 @media (min-aspect-ratio: 1/1) and (max-aspect-ratio: 3/2) { .s-ouverture h1 { font-size: clamp(2.3rem, 5vw, 4.6rem); } .s-plat h2 { font-size: clamp(2.2rem, 4.6vw, 4.4rem); } .s-colonne > * { max-width: 44vw; } }
 @media (max-width: 720px) { .masque-petit { display: none; } }

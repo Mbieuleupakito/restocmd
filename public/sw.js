@@ -2,7 +2,7 @@
 // - Pages : réseau d'abord (données toujours fraîches), copie de secours si coupure.
 // - Fichiers statiques Next (/_next/static) : cache d'abord (ils sont versionnés).
 // - API et Supabase : jamais mis en cache.
-const CACHE = 'restocmd-v4'
+const CACHE = 'restocmd-v5'
 const PAGES = ['/', '/equipe', '/accueil', '/cuisine', '/patron', '/historique', '/commander']
 
 self.addEventListener('install', e => {
@@ -39,4 +39,13 @@ self.addEventListener('fetch', e => {
       }).catch(() => caches.match(url.pathname).then(hit => hit || caches.match('/'))),
     )
   }
+})
+
+// Toucher une notification (liste des courses) ouvre l'espace patron
+self.addEventListener('notificationclick', e => {
+  e.notification.close()
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => {
+    const f = l.find(c => new URL(c.url).pathname === '/patron')
+    return f ? f.focus() : self.clients.openWindow('/patron')
+  }))
 })

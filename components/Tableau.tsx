@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ban, Check, Download, PackageX } from 'lucide-react'
 import { useToast } from './ui'
 import { Ruptures } from './Ruptures'
+import { CoursesPatron } from './Courses'
 import { supabase } from '@/lib/supabase'
 import { useCommandes, useMaintenant, useMenu } from '@/lib/hooks'
 import { changerStatut } from '@/lib/actions'
@@ -59,11 +60,12 @@ export function Tableau({ avecDirect }: { avecDirect: boolean }) {
       <div className="tb-periodes" role="group" aria-label="Période">
         {PERIODES.map(p => <button key={p.id} className={`chip ${periode === p.id ? 'on' : ''}`} aria-pressed={periode === p.id} onClick={() => setPeriode(p.id)}>{p.nom}</button>)}
         <input type="date" aria-label="Choisir un jour" className={unJourChoisi ? 'on' : ''} value={unJourChoisi ? periode : ''} max={new Date().toLocaleDateString('en-CA')} onChange={e => setPeriode(e.target.value || 'jour')} />
-        {avecDirect && <button className="btn btn-dark" style={{ marginLeft: 'auto' }} onClick={() => setRuptures(true)}><PackageX size={18} /> Plats épuisés</button>}
+        {avecDirect && <button className="btn btn-dark" style={{ marginLeft: 'auto' }} onClick={() => setRuptures(true)}><PackageX size={18} /> Ruptures</button>}
       </div>
       <main className="app-scroll">
         <div className="tb">
           {erreur && <div className="banner banner-warn" role="alert" onClick={charger}>Pas de réseau. Touchez pour réessayer.</div>}
+          {avecDirect && <CoursesPatron />}
           {avecDirect && periode === 'jour' && <EnCours />}
           {donnees ? <Chiffres d={donnees} periode={periode} /> : !erreur && <><div className="skel" style={{ height: 190 }} /><div className="skel" style={{ height: 300 }} /></>}
         </div>
@@ -114,7 +116,7 @@ function EnCours() {
 
 /* ---------------- Tous les chiffres d'une période ---------------- */
 function Chiffres({ d, periode }: { d: Donnees; periode: Periode }) {
-  const { menu } = useMenu(true)
+  const { menu } = useMenu()
   const { debut, fin, unJour } = useMemo(() => bornes(periode), [periode])
   const ok = useMemo(() => valides(d.cmds), [d]), avant = useMemo(() => valides(d.avant), [d])
   const lignes = useMemo(() => { const ids = new Set(ok.map(c => c.id)); return d.lignes.filter(l => ids.has(l.commande_id!)) }, [d, ok])

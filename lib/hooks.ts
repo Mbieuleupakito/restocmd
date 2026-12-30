@@ -113,26 +113,28 @@ export function useCommandes(opts: {
   return { commandes, setCommandes, etat, recharger: charger, premierChargement }
 }
 
-/** Menu (articles) avec rechargement en temps réel. */
-export function useMenu(tous = false) {
+/** Toute la carte, ruptures comprises (`disponible` à faux) : à griser, jamais à vendre. */
+export function useMenu() {
   const [menu, setMenu] = useState<MenuItem[]>([])
   const [charge, setCharge] = useState(false)
   const charger = useCallback(async () => {
-    let q = supabase.from('menu').select('*').order('nom')
-    if (!tous) q = q.eq('disponible', true)
-    const { data } = await q
+    const { data } = await supabase.from('menu').select('*').order('nom')
     if (data) {
       setMenu((data as MenuItem[]).map(m => ({ ...m, prix_entier: Number(m.prix_entier), prix_demi: m.prix_demi == null ? null : Number(m.prix_demi) })))
     }
     setCharge(true)
-  }, [tous])
+  }, [])
   useEffect(() => {
     charger()
     const ch = supabase
       .channel(`menu-${Math.random().toString(36).slice(2, 8)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'menu' }, () => charger())
       .subscribe()
-    return () => { supabase.removeChannel(ch) }
+    // Secours : une rupture doit se voir partout même sans temps réel
+    const t = setInterval(() => { if (!document.hidden) charger() }, 20_000)
+    const reveil = () => { if (!document.hidden) charger() }
+    document.addEventListener('visibilitychange', reveil)
+    return () => { supabase.removeChannel(ch); clearInterval(t); document.removeEventListener('visibilitychange', reveil) }
   }, [charger])
   return { menu, setMenu, recharger: charger, charge }
 }

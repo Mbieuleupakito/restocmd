@@ -5,7 +5,7 @@ import type { MenuItem } from './types'
 
 export async function lireMenu(): Promise<MenuItem[]> {
   try {
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/menu?select=*&disponible=eq.true&order=nom`, {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/menu?select=*&order=nom`, {
       headers: { apikey: SUPABASE_CLE }, next: { revalidate: 60 }, signal: AbortSignal.timeout(4000),
     })
     if (!r.ok) return []

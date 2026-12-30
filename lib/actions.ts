@@ -29,9 +29,17 @@ export function lignesPropres(lignes: Ligne[]) {
     })
 }
 
+export class Rupture extends Error {}
+
 export async function creerCommande(p: { source: Source; table_ref: string; notes: string; lignes: Ligne[] }) {
   const lignes = lignesPropres(p.lignes)
   if (!lignes.length) throw new Error('Panier vide')
+  // Dernière vérification : la cuisine a pu mettre un plat en rupture pendant la prise de commande
+  const ids = lignes.flatMap(l => (l.plat_id ? [l.plat_id] : []))
+  if (ids.length) {
+    const { data: off } = await supabase.from('menu').select('nom').in('id', ids).eq('disponible', false)
+    if (off?.length) throw new Rupture(`Rupture de stock : ${off.map((m: { nom: string }) => m.nom).join(', ')}. Retirez de la commande pour l’envoyer.`)
+  }
   const { data: cmd, error } = await supabase
     .from('commandes')
     .insert({ source: p.source, table_ref: p.table_ref.trim(), statut: 'nouvelle', montant_total: totalLignes(lignes), notes: p.notes.trim() })
@@ -70,6 +78,6 @@ export async function supprimerCommande(id: number) {
 }
 
 export async function basculerDispo(id: number, disponible: boolean) {
-  const { error } = await supabase.from('menu').update({ disponible }).eq('id', id)
-  if (error) throw error
+  const { data, error } = await supabase.from('menu').update({ disponible }).eq('id', id).select('id')
+  if (error || !data?.length) throw error ?? new Error('Rien n’a changé')
 }

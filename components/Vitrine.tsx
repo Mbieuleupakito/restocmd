@@ -4,50 +4,44 @@ import '@/app/site.css'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Logo, Monogramme } from './Logo'
-import { Plat3D, type PlatRef } from './Plat3D'
 import { RESTAURANT } from '@/lib/menu'
 import { LIVRAISON } from '@/lib/config'
-import { clePlat, sansAccent } from '@/lib/plats'
+import { clePlat, imagePlat, sansAccent } from '@/lib/plats'
 import { euro, getVariantes, prixAffiche } from '@/lib/prix'
 import type { MenuItem } from '@/lib/types'
 
-const HERO = 'bar'
 const RECIT = [
   { cherche: 'Ndolé Royal', cle: 'ndole-royal', ton: 'noir', titre: 'Le ndolé royal', texte: 'Feuilles de ndolé et arachides pilées, mijotées ensemble, puis des crevettes entières.' },
-  { cherche: 'Taro Royal', cle: 'taro-royal', ton: 'blanc', titre: 'Le taro sauce jaune', texte: 'Taro pilé, sauce jaune au milieu, viandes et tripes tout autour. Il se mange avec les doigts.' },
-  { cherche: 'Bongo Poisson', cle: 'bongo', ton: 'jaune', titre: 'Le bongo', texte: 'Une sauce noire aux épices grillées, avec de belles darnes de poisson.' },
-  { cherche: 'Poulet DG 1/2 plat', cle: 'poulet-dg', ton: 'noir', titre: 'Le poulet DG', texte: 'Poulet sauté, plantains mûrs, carottes, haricots verts et poivrons.' },
+  { cherche: 'Okok Bobolo', cle: 'okok', ton: 'blanc', titre: 'L’okok bobolo', texte: 'Feuilles d’okok longuement cuisinées, servies avec le bobolo, notre bâton de manioc.' },
+  { cherche: 'Eru', cle: 'eru', ton: 'jaune', titre: 'L’eru', texte: 'Un ragoût de feuilles d’eru et de viande. Il se mange avec le water fufu.' },
+  { cherche: 'Bar / Capitaine', cle: 'bar', ton: 'noir', titre: 'Le poisson braisé', texte: 'Entier, braisé, couvert d’oignons frais, avec du bâton de manioc.' },
 ]
+const PHOTOS = ['tilapia', ...RECIT.map(r => r.cle)]
 const TONS = ['jaune', ...RECIT.map(r => r.ton)]
 const TEL = `tel:${RESTAURANT.tel.replace(/\s/g, '')}`
 const CARTE_MAPS = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Le Bassamba, 41 bis rue Championnet, 75018 Paris')}`
 
 export function Vitrine({ menu }: { menu: MenuItem[] }) {
-  const plat = useRef<PlatRef>(null)
+  const scene = useRef<HTMLDivElement>(null)
   const recit = useRef<HTMLDivElement>(null)
   const [etape, setEtape] = useState(0)
 
   const plats = menu.filter(m => m.categorie === 'plats')
   const trouver = (nom: string) => menu.find(m => sansAccent(m.nom) === sansAccent(nom))
 
-  // Le défilement choisit le plat et place la caméra
+  // Le défilement fait entrer une assiette et sortir la précédente
   useEffect(() => {
     let prevu = 0
     const lire = () => {
       prevu = 0
       const r = recit.current
       if (!r) return
-      const h = window.innerHeight, l = window.innerWidth, large = l > h, carre = large && l / h < 1.5
-      const trapu = Math.max(1, l / h / 0.58) // fenêtre haute mais presque carrée : assiette plus petite et plus basse
-      const haut = -r.getBoundingClientRect().top, p = Math.min(RECIT.length, Math.max(0, haut / h)), n = Math.round(p), v = Math.min(1, p / 0.8)
-      setEtape(haut > (RECIT.length + 0.92) * h ? -1 : n)
-      plat.current?.regler({
-        plat: n ? RECIT[n - 1].cle : HERO,
-        dessus: 0.3 + v * 0.24,
-        dx: large ? (carre ? 0.25 : 0.235) : 0,
-        dy: large ? 0.02 : 0.2 + (trapu - 1) * 0.1 - v * 0.36,
-        recul: large ? (carre ? 1.5 : n ? 1.06 : 1.2) : 0.86 * trapu,
-        vapeur: n ? 0.75 : 0.45,
+      const h = window.innerHeight, haut = -r.getBoundingClientRect().top, p = Math.min(RECIT.length, Math.max(0, haut / h))
+      setEtape(haut > (RECIT.length + 0.92) * h ? -1 : Math.round(p))
+      ;[...(scene.current?.children ?? [])].forEach((x, i) => {
+        const e = i - p, d = Math.sign(e) * Math.max(0, Math.abs(e) - 0.12) / 0.88 // l'assiette reste posée un instant
+        const s = (x as HTMLElement).style
+        s.setProperty('--d', d.toFixed(3)); s.opacity = String(Math.max(0, 1 - Math.abs(d) * 1.7)); s.visibility = Math.abs(d) > 0.6 ? 'hidden' : 'visible'
       })
     }
     const surDefil = () => { if (!prevu) prevu = requestAnimationFrame(lire) }
@@ -72,8 +66,9 @@ export function Vitrine({ menu }: { menu: MenuItem[] }) {
       <main>
         <div className="s-recit" ref={recit} data-ton={etape < 0 ? TONS[RECIT.length] : ton}>
           <div className="s-rail">
-            <div className="s-scene">
-              <Plat3D ref={plat} reglage={{ plat: HERO }} suivants={RECIT.map(r => r.cle).join()} />
+            <div className="s-scene" ref={scene}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {PHOTOS.map((cle, i) => <img key={cle} src={`/photos/grand-${cle}.webp`} alt="" fetchPriority={i ? 'low' : 'high'} style={i ? { opacity: 0 } : undefined} />)}
             </div>
           </div>
 
@@ -97,14 +92,19 @@ export function Vitrine({ menu }: { menu: MenuItem[] }) {
                   <p>{r.texte}</p>
                   {m && (
                     <div className="s-actions">
-                      <span className="s-prix">{prixAffiche(m)}</span>
-                      <Link href={`/commander?plat=${m.id}`} className="s-btn s-btn-principal">Je le prends</Link>
+                      <span className="s-prix">{prixAffiche(m)}{getVariantes(m).length > 1 && ' €'}</span>
+                      {m.disponible ? <Link href={`/commander?plat=${m.id}`} className="s-btn s-btn-principal">Je le prends</Link> : <span className="s-rupture">Rupture de stock</span>}
                     </div>
                   )}
                 </div>
               </section>
             )
           })}
+        </div>
+
+        <div className="s-table">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/photos/table.webp" alt="Une table du Bassamba : poisson braisé et plantains, ndolé aux crevettes, okok, eru" width={2000} height={1125} loading="lazy" decoding="async" />
         </div>
 
         <section id="carte" className="s-carte">
@@ -116,16 +116,15 @@ export function Vitrine({ menu }: { menu: MenuItem[] }) {
               <ul>
                 {plats.map(m => {
                   const vs = getVariantes(m), cle = clePlat(m)
-                  return (
-                    <li key={m.id}>
-                      <Link href={`/commander?plat=${m.id}`}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {cle ? <img src={`/plats/${cle}.webp`} alt="" width={720} height={585} loading="lazy" decoding="async" /> : <Monogramme className="sans-photo" />}
-                        <span className="nom">{m.nom}</span>
-                        <span className="prix">{vs.length > 1 ? `dès ${euro(Math.min(...vs.map(v => v.prix)))}` : euro(vs[0].prix)}</span>
-                      </Link>
-                    </li>
+                  const contenu = (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {cle ? <img src={imagePlat(cle)} alt="" width={720} height={585} loading="lazy" decoding="async" /> : <Monogramme className="sans-photo" />}
+                      <span className="nom">{m.nom}</span>
+                      {m.disponible ? <span className="prix">{vs.length > 1 ? `dès ${euro(Math.min(...vs.map(v => v.prix)))}` : euro(vs[0].prix)}</span> : <span className="s-rupture">Rupture de stock</span>}
+                    </>
                   )
+                  return <li key={m.id}>{m.disponible ? <Link href={`/commander?plat=${m.id}`}>{contenu}</Link> : <div className="epuise">{contenu}</div>}</li>
                 })}
               </ul>
             )}

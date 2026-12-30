@@ -2,7 +2,7 @@
 -- À n'utiliser qu'en dépannage. Les comptes et les données sont conservés.
 begin;
 do $$ declare t text; p record; begin
-  foreach t in array array['commandes','lignes_commande','menu','historique_journalier','menu_custom'] loop
+  foreach t in array array['commandes','lignes_commande','menu','historique_journalier','menu_custom','courses'] loop
     if to_regclass('public.' || t) is null then continue; end if;
     for p in select policyname from pg_policies where schemaname = 'public' and tablename = t loop
       execute format('drop policy %I on public.%I', p.policyname, t);

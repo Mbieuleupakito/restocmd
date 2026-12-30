@@ -14,7 +14,7 @@ Next.js + Supabase, déployée sur Vercel à chaque `git push` sur `main`.
 | `/cuisine` | cuisinière (écran fixe) | Voir les plats à préparer (jamais les boissons), « Je lance » puis « C'est prêt », total « Par plat », rappel des commandes envoyées |
 | `/patron` (code) | le patron | En ce moment, puis jour, hier, 7 jours, 30 jours, mois ou date au choix : ventes comparées, heures, origines, ventes par serveuse, plats, boissons, tables, export |
 | `/historique` | accueil | Mêmes chiffres, sans les actions |
-| `/admin` (code) | gérant | Gérer le menu : ajouter, modifier, prix à deux tailles, épuisé, doublons |
+| `/admin` (code) | gérant | Gérer le menu : ajouter, modifier, prix à deux tailles, rupture, doublons |
 | `/commander` | clients (public) | Commander à distance (nom, téléphone, heure) et suivre la commande |
 | `/commander?table=4` | clients à table | Page du QR code : commande directe en cuisine, suivi, appeler la serveuse, demander l'addition |
 
@@ -31,7 +31,8 @@ Tout s'adapte au **portrait et au paysage** (tablette tournée, téléphone, PC)
 - **La pastille en haut est orange « Synchro auto »** → le temps réel est coupé, l'app se met à jour toutes les 5 secondes. Rien à faire.
 - **La pastille est rouge « Hors ligne »** → plus d'Internet : vérifier le Wi-Fi / le répéteur.
 - **La cuisinière a appuyé « C'est prêt » par erreur** → bouton « Annuler » pendant 8 secondes.
-- **Un plat est épuisé** → bouton « Épuisés » (accueil, cuisine ou patron) : il disparaît de la prise de commande et du site client.
+- **Un plat est en rupture de stock** → en cuisine, bouton « Rupture de stock » en bas de l'écran (« Ruptures » à l'accueil et chez le patron). Le plat reste visible, grisé, et ne peut plus être commandé ni par le client ni par la serveuse. « Remettre en vente » le rend disponible.
+- **Il manque des produits** → en cuisine, bouton « Liste des courses ». Le patron voit la liste en haut de son écran et coche ce qu'il achète. Application du patron fermée : « Envoyer au patron par message ».
 - **La cuisine a oublié de valider** → à l'accueil, ouvrir la table puis « Déjà prête ».
 
 ## Développement
@@ -65,6 +66,14 @@ lib/sons.ts         sons partagés (alarme, bips, « prêt »)
 lib/ticket.ts       ticket 58 mm bilingue (document non fiscal)
 supabase/migrations migrations SQL versionnées
 ```
+
+### Liste des courses
+
+Coller `supabase/migrations/20261230_courses.sql` dans Supabase > SQL Editor, puis Run (rejouable, aucune donnée touchée, avant ou après le verrouillage). Sans elle, la liste reste sur l'appareil de la cuisine. Retour arrière : `20261230_courses_retour.sql`.
+
+### Photos des plats
+
+`public/photos/` : vraies photos du restaurant (Uber Eats, Deliveroo). Pour en ajouter une : déposer `<cle>.webp` (720 × 585) et l'ajouter à `PHOTOS` dans `lib/plats.ts`. Les autres plats gardent l'illustration de `public/plats/`.
 
 ### Migration facultative
 

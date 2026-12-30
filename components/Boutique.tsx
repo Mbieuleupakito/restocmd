@@ -7,14 +7,14 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Check, ClipboardList, Lock, Minus, Plus, Search, Trash2, X } from 'lucide-react'
 import { Logo, PinPad, Sheet } from './ui'
-import { Plat3D } from './Plat3D'
+import { Assiette } from './Assiette'
 import { AppelTable, Suivi, type CommandeSuivie } from './Suivi'
 import { useMenu } from '@/lib/hooks'
-import { creerCommande } from '@/lib/actions'
+import { Rupture, creerCommande } from '@/lib/actions'
 import { ecrireNotes, nomTable } from '@/lib/commandes'
 import { CATEGORIES, CODES, LIVRAISON, MENTION_ALCOOL, destinationDe } from '@/lib/config'
 import { COMPLEMENTS, RESTAURANT } from '@/lib/menu'
-import { clePlat, sansAccent } from '@/lib/plats'
+import { clePlat, imagePlat, photoDe, sansAccent } from '@/lib/plats'
 import { aVariantes, euro, getVariantes, nomAvecVariante, prixAffiche } from '@/lib/prix'
 import type { MenuItem, Variante } from '@/lib/types'
 
@@ -52,7 +52,7 @@ const lireSuivies = (): CommandeSuivie[] => {
 
 export function Boutique({ menuInitial, platDemande, table = null, tablette = false }: { menuInitial: MenuItem[]; platDemande: number | null; table?: string | null; tablette?: boolean }) {
   const routeur = useRouter()
-  const { menu: menuDirect, charge } = useMenu()
+  const { menu: menuDirect, charge, recharger } = useMenu()
   const menu = charge && menuDirect.length ? menuDirect : menuInitial
   const large = useLarge()
 
@@ -107,7 +107,7 @@ export function Boutique({ menuInitial, platDemande, table = null, tablette = fa
       }
     } catch { /* stockage illisible : on repart de zéro */ }
     const m = menuInitial.find(x => x.id === platDemande)
-    if (m) setChoix(m)
+    if (m?.disponible) setChoix(m)
     setRestaure(true)
      
   }, [menuInitial, platDemande, table, tablette, clePanier, routeur])
@@ -115,12 +115,15 @@ export function Boutique({ menuInitial, platDemande, table = null, tablette = fa
     if (restaure) try { localStorage.setItem(clePanier, JSON.stringify({ t: Date.now(), articles: panier })) } catch { /* navigation privée */ }
   }, [panier, restaure, clePanier])
 
+  // Un plat peut passer en rupture pendant que le client choisit
+  const enRupture = (id: number) => menu.find(m => m.id === id)?.disponible === false
+  const aRetirer = panier.find(a => enRupture(a.item.id))
   const total = Math.round(panier.reduce((s, a) => s + a.quantite * prixArticle(a), 0) * 100) / 100
   const nb = panier.reduce((s, a) => s + a.quantite, 0)
 
   const q = sansAccent(cherche.trim())
   const sections = useMemo(() => CATEGORIES.map(c => ({
-    ...c, articles: menu.filter(m => m.categorie === c.id && (!q || sansAccent(m.nom).includes(q))).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')),
+    ...c, articles: menu.filter(m => m.categorie === c.id && (!q || sansAccent(m.nom).includes(q))).sort((a, b) => Number(b.disponible) - Number(a.disponible) || a.nom.localeCompare(b.nom, 'fr')),
   })).filter(c => c.articles.length), [menu, q])
   const premierAlcool = sections.find(s => s.alcool)?.id
 
@@ -137,7 +140,7 @@ export function Boutique({ menuInitial, platDemande, table = null, tablette = fa
   const dernierPlat = [...panier].reverse().map(a => clePlat(a.item)).find(Boolean) ?? 'vide'
   const versInfos = () => { const s = creneaux(); setSlots(s); setHeure(h => (s.includes(h) ? h : s[0] || '')); setEtape('infos'); window.scrollTo(0, 0) }
   const telOk = /^(\+?\d[\d .-]{7,17}\d)$/.test(tel.trim())
-  const manque = !panier.length ? 'Votre commande est vide' : table ? '' : nom.trim().length < 2 ? 'Indiquez votre nom' : !telOk ? 'Indiquez votre téléphone' : !heure ? 'Choisissez une heure' : ''
+  const manque = !panier.length ? 'Votre commande est vide' : aRetirer ? `Retirez : ${aRetirer.item.nom}` : table ? '' : nom.trim().length < 2 ? 'Indiquez votre nom' : !telOk ? 'Indiquez votre téléphone' : !heure ? 'Choisissez une heure' : ''
 
   const valider = async () => {
     if (manque || envoiEnCours.current) return
@@ -167,12 +170,13 @@ export function Boutique({ menuInitial, platDemande, table = null, tablette = fa
         }),
       })
       const j = await r.json()
-      if (!j.ok) { setErreur(j.message || 'Votre commande n’est pas partie. Réessayez.'); return }
+      if (!j.ok) { if (r.status === 409) recharger(); setErreur(j.message || 'Votre commande n’est pas partie. Réessayez.'); return }
       const s: CommandeSuivie = { id: j.id, jeton: j.jeton ?? null, total: j.total, nom, heure, table, t: Date.now(), plat: dernierPlat }
       try { localStorage.setItem(CLE_SUIVI, JSON.stringify([...lireSuivies(), s].slice(-8))) } catch { /* navigation privée */ }
       setSuivies(l => [...l, s]); setPanier([]); setNote(''); setEtape('ok'); window.scrollTo(0, 0)
-    } catch {
-      setErreur(`Pas de connexion. Réessayez ou appelez-nous au ${RESTAURANT.tel}.`)
+    } catch (e) {
+      if (e instanceof Rupture) { recharger(); setErreur(e.message) }
+      else setErreur(`Pas de connexion. Réessayez ou appelez-nous au ${RESTAURANT.tel}.`)
     } finally { envoiEnCours.current = false; setEnvoi(false) }
   }
 
@@ -183,7 +187,7 @@ export function Boutique({ menuInitial, platDemande, table = null, tablette = fa
         const detail = [a.variante.libelle, comp && `avec ${comp.nom.replace(/\s*\(\+\d+€\)/, '')}`].filter(Boolean).join(', ')
         return (
           <li key={a.cle}>
-            <div className="b-ligne-txt"><b>{a.item.nom}</b>{detail && <span>{detail}</span>}{a.remarque && <span>{a.remarque}</span>}<span className="b-ligne-prix">{euro(prixArticle(a) * a.quantite)}</span></div>
+            <div className="b-ligne-txt"><b>{a.item.nom}</b>{enRupture(a.item.id) && <span className="b-rupture">Rupture de stock, à retirer</span>}{detail && <span>{detail}</span>}{a.remarque && <span>{a.remarque}</span>}<span className="b-ligne-prix">{euro(prixArticle(a) * a.quantite)}</span></div>
             <div className="b-pas">
               <button onClick={() => qte(a.cle, -1)} aria-label={a.quantite === 1 ? `Retirer ${a.item.nom}` : `Un ${a.item.nom} de moins`}>{a.quantite === 1 ? <Trash2 size={17} /> : <Minus size={18} />}</button>
               <span aria-live="polite">{a.quantite}</span>
@@ -257,11 +261,19 @@ export function Boutique({ menuInitial, platDemande, table = null, tablette = fa
                   <div className={c.id === 'plats' ? 'b-plats' : 'b-articles'}>
                     {c.articles.map(m => {
                       const dans = panier.filter(a => a.item.id === m.id).reduce((s, a) => s + a.quantite, 0), cle = clePlat(m)
+                      if (!m.disponible) return (
+                        <article key={m.id} className={`${cle ? 'b-plat' : 'b-article'} epuise`}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {cle && <img src={imagePlat(cle)} alt="" width={720} height={585} loading="lazy" decoding="async" />}
+                          <span className="nom">{m.nom}</span>
+                          <span className="b-rupture">Rupture de stock</span>
+                        </article>
+                      )
                       if (cle) return (
                         <article key={m.id} className={`b-plat ${dans ? 'pris' : ''}`}>
                           <button className="b-plat-voir" onClick={() => setChoix(m)}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={`/plats/${cle}.webp`} alt="" width={720} height={585} loading="lazy" decoding="async" />
+                            <img src={imagePlat(cle)} alt="" width={720} height={585} loading="lazy" decoding="async" />
                             <span className="nom">{m.nom}</span>
                             <span className="prix">{prixAffiche(m)}{aVariantes(m) ? ' €' : ''}</span>
                           </button>
@@ -309,7 +321,7 @@ export function Boutique({ menuInitial, platDemande, table = null, tablette = fa
         {large && (
           <aside className="b-panier" aria-label="Votre commande">
             <div className="b-panier-scene">
-              <Plat3D reglage={{ plat: dernierPlat, dessus: 0.42, recul: 0.94, vapeur: nb ? 0.5 : 0 }} />
+              <Assiette plat={dernierPlat} dessus={0.42} recul={0.94} vapeur={nb ? 0.5 : 0} />
             </div>
             {panier.length ? lignes : <p className="b-panier-vide">Votre assiette est vide. Touchez un plat pour le voir de près.</p>}
             <div className="b-panier-pied">
@@ -330,7 +342,7 @@ export function Boutique({ menuInitial, platDemande, table = null, tablette = fa
           {erreur && <p className="b-erreur" role="alert">{erreur}</p>}
           {dernierPlat !== 'vide' && etape === 'menu' && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={dernierPlat} className="b-barre-plat" src={`/plats/${dernierPlat}.webp`} alt="" />
+            <img key={dernierPlat} className="b-barre-plat" src={imagePlat(dernierPlat)} alt="" />
           )}
           {etape === 'menu'
             ? <button className="s-btn s-btn-jaune" disabled={!nb} onClick={versInfos}><span>{nb} article{nb > 1 ? 's' : ''}</span><b>{euro(total)}</b></button>
@@ -338,13 +350,13 @@ export function Boutique({ menuInitial, platDemande, table = null, tablette = fa
         </div>
       )}
 
-      {choix && <Choix key={choix.id} item={choix} onClose={() => setChoix(null)} onAjout={(v, c, n, r) => { ajouter(choix, v, c, n, r); setChoix(null) }} />}
+      {choix && <Choix key={choix.id} item={choix} rupture={enRupture(choix.id)} onClose={() => setChoix(null)} onAjout={(v, c, n, r) => { ajouter(choix, v, c, n, r); setChoix(null) }} />}
       {porteEquipe}
     </div>
   )
 }
 
-function Choix({ item, onClose, onAjout }: { item: MenuItem; onClose: () => void; onAjout: (v: Variante, c: number | null, q: number, remarque: string) => void }) {
+function Choix({ item, rupture, onClose, onAjout }: { item: MenuItem; rupture: boolean; onClose: () => void; onAjout: (v: Variante, c: number | null, q: number, remarque: string) => void }) {
   const vs = getVariantes(item)
   const [v, setV] = useState(vs[0])
   const [c, setC] = useState<number | null>(null)
@@ -356,9 +368,9 @@ function Choix({ item, onClose, onAjout }: { item: MenuItem; onClose: () => void
     <Sheet titre={item.nom} onClose={onClose}
       pied={<>
         <div className="b-pas grand"><button onClick={() => setQ(x => Math.max(1, x - 1))} disabled={q === 1} aria-label="Un de moins"><Minus size={20} /></button><span aria-live="polite">{q}</span><button onClick={() => setQ(x => Math.min(20, x + 1))} aria-label="Un de plus"><Plus size={20} /></button></div>
-        <button className="s-btn s-btn-jaune grow" onClick={() => onAjout(v, c, q, r.trim())}><span>Ajouter</span><b>{euro((v.prix + supp) * q)}</b></button>
+        <button className="s-btn s-btn-jaune grow" disabled={rupture} onClick={() => onAjout(v, c, q, r.trim())}><span>{rupture ? 'Rupture de stock' : 'Ajouter'}</span><b>{euro((v.prix + supp) * q)}</b></button>
       </>}>
-      {cle && <div className="b-choix-scene"><Plat3D reglage={{ plat: cle, dessus: 0.34, recul: 0.86, vapeur: 0.6 }} /><span>Faites tourner l’assiette</span></div>}
+      {cle && <div className="b-choix-scene"><Assiette plat={cle} dessus={0.34} recul={0.86} vapeur={0.6} />{!photoDe(cle) && <span>Faites tourner l’assiette</span>}</div>}
       {vs.length > 1 && (
         <fieldset className="b-options"><legend>Taille</legend>
           {vs.map(x => <button key={x.libelle} role="radio" aria-checked={v.libelle === x.libelle} onClick={() => setV(x)}><span>{x.libelle}</span><b>{euro(x.prix)}</b>{v.libelle === x.libelle && <Check size={20} />}</button>)}

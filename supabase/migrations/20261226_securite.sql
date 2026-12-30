@@ -58,7 +58,7 @@ alter table public.lignes_commande alter column plat_id drop not null;
 do $$
 declare t text; p record;
 begin
-  foreach t in array array['commandes','lignes_commande','menu','historique_journalier','menu_custom','equipe'] loop
+  foreach t in array array['commandes','lignes_commande','menu','historique_journalier','menu_custom','equipe','courses'] loop
     if to_regclass('public.' || t) is null then continue; end if;
     for p in select policyname from pg_policies where schemaname = 'public' and tablename = t loop
       execute format('drop policy %I on public.%I', p.policyname, t);
@@ -68,6 +68,11 @@ begin
     if t in ('historique_journalier','menu_custom') then
       execute format('grant select, insert, update, delete on public.%I to authenticated', t);
       execute format('create policy "patron" on public.%I for all to authenticated using ((select public.role_resto()) = ''patron'') with check ((select public.role_resto()) = ''patron'')', t);
+    end if;
+    -- Liste des courses (migration 20261230) : réservée à l'équipe
+    if t = 'courses' then
+      execute 'grant select, insert, update, delete on public.courses to authenticated';
+      execute 'create policy "equipe" on public.courses for all to authenticated using ((select public.role_resto()) is not null) with check ((select public.role_resto()) is not null)';
     end if;
   end loop;
 end $$;
@@ -179,7 +184,7 @@ begin
     q := (it->>'quantite')::int;
     if q not between 1 and 20 then return jsonb_build_object('ok', false, 'message', 'Quantité invalide.'); end if;
     select to_jsonb(x) into m from public.menu x where x.id = (it->>'plat_id')::int and x.disponible;
-    if m is null then return jsonb_build_object('ok', false, 'message', 'Un article n’est plus disponible. Merci de rafraîchir la page.', 'code', 409); end if;
+    if m is null then return jsonb_build_object('ok', false, 'message', 'Un article vient de passer en rupture de stock. Retirez-le de votre commande.', 'code', 409); end if;
 
     cat := m->>'categorie'; entier := (m->>'prix_entier')::numeric; demi := (m->>'prix_demi')::numeric;
     if jsonb_typeof(m->'variantes') = 'array' and jsonb_array_length(m->'variantes') > 0 then vs := m->'variantes';

@@ -8,7 +8,7 @@ import { nomTable, numero } from '@/lib/commandes'
 import { euro } from '@/lib/prix'
 import { RESTAURANT } from '@/lib/menu'
 import type { Statut } from '@/lib/types'
-import { Plat3D } from './Plat3D'
+import { Assiette } from './Assiette'
 
 export type CommandeSuivie = { id: number; jeton?: string | null; total: number; nom: string; heure: string; table?: string | null; t?: number; plat?: string }
 
@@ -46,7 +46,7 @@ export function Suivi({ commandes, onNouvelle }: { commandes: CommandeSuivie[]; 
   return (
     <section className="suivi" data-ton={['jaune', 'noir', 'jaune', 'blanc'][etape] ?? 'blanc'}>
       <div className="suivi-scene">
-        <Plat3D reglage={{ plat: etape === 3 || !c.plat ? 'vide' : c.plat, dessus: 0.36, recul: 1.04, vapeur: etape === 1 ? 1 : etape === 2 ? 0.7 : 0 }} />
+        <Assiette plat={etape === 3 || !c.plat ? 'vide' : c.plat} dessus={0.36} recul={1.04} vapeur={etape === 1 ? 1 : etape === 2 ? 0.7 : 0} />
       </div>
       <div className="suivi-texte">
         {commandes.length > 1 && (

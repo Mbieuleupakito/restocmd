@@ -8,7 +8,7 @@ import { Sheet } from './ui'
 import { CATEGORIES, SOURCES_SALLE, TABLES_RAPIDES, destinationDe } from '@/lib/config'
 import { COMPLEMENTS } from '@/lib/menu'
 import { aVariantes, ajouterOuFusionner, avecQuantite, euro, getVariantes, nomAvecVariante, prixAffiche, totalLignes } from '@/lib/prix'
-import { creerCommande, modifierCommande } from '@/lib/actions'
+import { Rupture, creerCommande, modifierCommande } from '@/lib/actions'
 import { ecrireNotes, lireNotes, nomTable, numero, tableConnue } from '@/lib/commandes'
 import type { Commande, Destination, Ligne, MenuItem, Source, Variante } from '@/lib/types'
 
@@ -61,6 +61,8 @@ export function Composer({ menu, populaires, edition, tableInitiale = '', serveu
     return m
   }, [panier])
 
+  const epuises = useMemo(() => new Set(menu.filter(m => !m.disponible).map(m => m.id)), [menu])
+
   const ajouter = (l: Ligne) => { setPanier(p => ajouterOuFusionner(p, l)); setErreur('') }
 
   const toucherArticle = (m: MenuItem) => {
@@ -92,7 +94,7 @@ export function Composer({ menu, populaires, edition, tableInitiale = '', serveu
       }
       onClose()
     } catch (e) {
-      setErreur(navigator.onLine ? `Échec de l’envoi : ${(e as Error)?.message || 'erreur'}` : 'Pas de connexion Internet. Réessayez.')
+      setErreur(e instanceof Rupture ? e.message : navigator.onLine ? `Échec de l’envoi : ${(e as Error)?.message || 'erreur'}` : 'Pas de connexion Internet. Réessayez.')
     } finally { setEnvoi(false) }
   }
 
@@ -163,12 +165,12 @@ export function Composer({ menu, populaires, edition, tableInitiale = '', serveu
           ) : (
             <div className="tiles">
               {articles.map(m => (
-                <button key={m.id} className={`tile ${m.destination === 'cuisine' || destinationDe(m.categorie) === 'cuisine' ? 'cuisine' : 'accueil'}`} onClick={() => toucherArticle(m)}>
+                <button key={m.id} className={`tile ${m.destination === 'cuisine' || destinationDe(m.categorie) === 'cuisine' ? 'cuisine' : 'accueil'} ${m.disponible ? '' : 'off'}`} disabled={!m.disponible} onClick={() => toucherArticle(m)}>
                   {qteParPlat[m.id] ? <span className="qte">{qteParPlat[m.id]}</span> : null}
                   <span className="tn">{m.nom}</span>
                   <span className="row between" style={{ alignItems: 'flex-end' }}>
-                    <span className="tp">{prixAffiche(m)}</span>
-                    {(aVariantes(m) || m.complement) && <span className="faint" style={{ fontSize: '.72rem', fontWeight: 700 }}>au choix</span>}
+                    {m.disponible ? <span className="tp">{prixAffiche(m)}</span> : <span className="tag st-nouvelle">Rupture de stock</span>}
+                    {m.disponible && (aVariantes(m) || m.complement) && <span className="faint" style={{ fontSize: '.72rem', fontWeight: 700 }}>au choix</span>}
                   </span>
                 </button>
               ))}
@@ -195,6 +197,7 @@ export function Composer({ menu, populaires, edition, tableInitiale = '', serveu
                         {l.complement_nom && <span className="gold">+ {l.complement_nom}, </span>}
                         {euro(l.prix_unitaire)} {l.destination === 'cuisine' ? 'en cuisine' : 'au bar'}
                       </div>
+                      {!edition && l.plat_id && epuises.has(l.plat_id) && <div><span className="tag st-nouvelle">Rupture de stock, à retirer</span></div>}
                       {l.remarque && <div className="red" style={{ fontSize: '.85rem', fontWeight: 700 }}>{l.remarque}</div>}
                     </div>
                     <button className="icon-btn" aria-label="Remarque" onClick={() => setRemarqueIdx(remarqueIdx === i ? null : i)}><MessageSquare size={18} /></button>

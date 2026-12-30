@@ -62,6 +62,19 @@ export default function AccueilPage() {
     setAppels(l => [...l.filter(x => x.table !== a.table || x.motif !== a.motif), a])
   }), [])
 
+  // La cuisine met un plat en rupture, ou le remet en vente : la salle le sait tout de suite
+  const dispos = useRef<Map<number, boolean> | null>(null)
+  const { show } = toast
+  useEffect(() => {
+    if (!menu.length) return
+    const avant = dispos.current
+    dispos.current = new Map(menu.map(m => [m.id, m.disponible]))
+    const change = avant ? menu.filter(m => avant.has(m.id) && avant.get(m.id) !== m.disponible) : []
+    if (!change.length) return
+    sonBips()
+    show(change.map(m => `${m.nom} : ${m.disponible ? 'de nouveau en vente' : 'rupture de stock'}`).join(', '), change.some(m => !m.disponible) ? 'err' : 'ok')
+  }, [menu, show])
+
   const filtre = useCallback(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (q: any) => q.or(`statut.in.(nouvelle,en_preparation,prete),heure_creation.gte.${debutJour().toISOString()}`)
@@ -128,7 +141,7 @@ export default function AccueilPage() {
       <TopBar role="Accueil" etat={etat}>
         {!son && <button className="icon-btn" aria-label="Activer le son" onClick={() => debloquerSon().then(setSon)}><Volume2 size={20} /><span className="hide-sm">Activer le son</span></button>}
         <button className="icon-btn" onClick={() => setPanneau('jour')} aria-label="Commandes du jour"><ClipboardList size={21} /><span className="hide-sm">Du jour</span></button>
-        <button className="icon-btn" onClick={() => setPanneau('ruptures')} aria-label="Plats épuisés"><PackageX size={21} /><span className="hide-sm">Épuisés</span></button>
+        <button className="icon-btn" onClick={() => setPanneau('ruptures')} aria-label="Ruptures de stock"><PackageX size={21} /><span className="hide-sm">Ruptures</span></button>
         <button className="icon-btn" onClick={() => setPanneau('ventes')} aria-label="Mes ventes"><UserRound size={21} /><span className="hide-sm">{serveuse.nom || 'Mes ventes'}</span></button>
       </TopBar>
 

@@ -49,6 +49,12 @@
 .b-plat .prix { font-variant-numeric: tabular-nums; }
 .b-plat .plus { position: absolute; top: 8px; right: 8px; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; background: var(--blanc); color: var(--encre); font-weight: 800; font-size: 1.125rem; transition: background-color .15s, color .15s; }
 .b-plat .plus:hover, .b-plat.pris .plus { background: var(--encre); color: var(--clair); }
+/* Rupture de stock : le plat reste à sa place, gris, sans bouton */
+.b-rupture { justify-self: start; padding: 4px 10px; border-radius: 8px; background: var(--encre); color: var(--clair); font-weight: 700; font-size: .875rem; line-height: 1.35; }
+.epuise { color: var(--encre); } .epuise .nom { opacity: .62; } .b-plat.epuise { display: grid; align-content: start; } .b-plat.epuise .b-rupture { margin-top: 4px; }
+.b-plat.epuise img, .b-plat.epuise:hover img { filter: grayscale(1); opacity: .5; background: var(--sable); }
+.b-article.epuise .b-rupture { grid-area: prix; } .b-article.epuise:hover { background: var(--sable); } .b-article.epuise:active { transform: none; }
+.b-ligne-txt .b-rupture { background: #C81E14; color: #fff; width: fit-content; }
 .b-choix-scene { position: relative; height: clamp(190px, 34vh, 300px); margin: -4px 0 20px; border-radius: 14px; background: var(--jaune); overflow: clip; }
 .b-choix-scene > span { position: absolute; left: 14px; bottom: 10px; font-size: .9375rem; font-weight: 600; pointer-events: none; }
 .b-prix-seul { font-family: var(--enseigne); font-size: 1.5rem; margin-bottom: 16px; }
